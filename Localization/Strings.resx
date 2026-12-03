@@ -257,22 +257,16 @@ Double-click the icon to open Bluetooth settings.</value>
   <data name="DeviceDiagnostics" xml:space="preserve">
     <value>Bluetooth device diagnostics</value>
   </data>
-  <data name="DiagnosticsText" xml:space="preserve">
-    <value>Device: {0}
-Original name: {1}
-Status: {2}
-Battery: {3}
-Source: {4}
-Components: {5}
-Categories: {6}
-Bluetooth CoD: {7}
-Bluetooth address: {8}
-Container ID: {9}
-
-Device ID:
-{10}
-
-Tip: press Ctrl+C to copy the text in this window.</value>
+  <data name="DiagnosticReport" xml:space="preserve">
+    <value>Application: {0}
+Windows: {1}
+Device model (VID:PID): {2}
+Adapter model (VID:PID): {3}
+Connection: {4}
+Reading status: {5}
+Last percentage: {6}
+Measured (UTC): {7}
+Source: {8}</value>
   </data>
   <data name="UpdatePrompt" xml:space="preserve">
     <value>Version {0} is available. Open the download page?</value>

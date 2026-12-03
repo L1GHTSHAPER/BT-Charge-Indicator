@@ -18,6 +18,9 @@ internal sealed record BluetoothBatteryDevice(
 
     public IReadOnlyList<string> Categories { get; init; } = [];
 
+    public ushort? VendorId { get; init; }
+    public ushort? ProductId { get; init; }
+
     public ushort? BluetoothClassMajor { get; init; }
 }
 

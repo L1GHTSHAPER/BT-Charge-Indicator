@@ -27,7 +27,9 @@ internal sealed class BluetoothBatteryService : IDisposable
         AddressProperty,
         AepContainerIdProperty,
         AepCategoryProperty,
-        BluetoothClassMajorProperty
+        BluetoothClassMajorProperty,
+        "System.Devices.Aep.Bluetooth.VendorId",
+        "System.Devices.Aep.Bluetooth.ProductId"
     ];
 
     private static readonly string[] PnpBatteryProperties =
@@ -124,6 +126,22 @@ internal sealed class BluetoothBatteryService : IDisposable
         {
             AppLogger.Error("Bluetooth scan failed.", ex);
             return new BluetoothScanResult([], BluetoothAvailability.Error, ex.Message);
+        }
+    }
+
+    public static async Task<string?> GetAdapterProductAsync()
+    {
+        try
+        {
+            var adapter = await BluetoothAdapter.GetDefaultAsync();
+            if (adapter is null) return null;
+            const string property = "System.Devices.HardwareIds";
+            var info = await DeviceInformation.CreateFromIdAsync(adapter.DeviceId, new[] { property });
+            return DiagnosticReport.ProductCode(ReadStrings(info, property));
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -482,6 +500,8 @@ internal sealed class BluetoothBatteryService : IDisposable
             ReadGuid(device, AepContainerIdProperty))
         {
             BatterySource = battery.Source,
+            VendorId = ReadUInt16(device, "System.Devices.Aep.Bluetooth.VendorId"),
+            ProductId = ReadUInt16(device, "System.Devices.Aep.Bluetooth.ProductId"),
             Categories = ReadStrings(device, AepCategoryProperty),
             BluetoothClassMajor = ReadUInt16(device, BluetoothClassMajorProperty)
         };

@@ -257,22 +257,16 @@
   <data name="DeviceDiagnostics" xml:space="preserve">
     <value>Диагностика Bluetooth-устройства</value>
   </data>
-  <data name="DiagnosticsText" xml:space="preserve">
-    <value>Устройство: {0}
-Исходное имя: {1}
-Состояние: {2}
-Заряд: {3}
-Источник: {4}
-Компоненты: {5}
-Категории: {6}
-Bluetooth CoD: {7}
-Bluetooth-адрес: {8}
-Container ID: {9}
-
-ID устройства:
-{10}
-
-Совет: Ctrl+C скопирует текст этого окна.</value>
+  <data name="DiagnosticReport" xml:space="preserve">
+    <value>Приложение: {0}
+Windows: {1}
+Модель устройства (VID:PID): {2}
+Модель адаптера (VID:PID): {3}
+Подключение: {4}
+Результат чтения: {5}
+Последний заряд: {6}
+Время измерения (UTC): {7}
+Источник: {8}</value>
   </data>
   <data name="UpdatePrompt" xml:space="preserve">
     <value>Доступна версия {0}. Открыть страницу загрузки?</value>

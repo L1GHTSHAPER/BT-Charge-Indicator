@@ -485,7 +485,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         item.DropDownItems.Add(openItem);
 
         var diagnosticsItem = new ToolStripMenuItem(AppText.Get("DeviceDiagnosticsMenu"));
-        diagnosticsItem.Click += (_, _) => ShowDeviceDiagnostics(device);
+        diagnosticsItem.Click += async (_, _) => await ShowDeviceDiagnosticsAsync(device);
         item.DropDownItems.Add(diagnosticsItem);
 
         var renameItem = new ToolStripMenuItem(AppText.Get("Rename"));
@@ -856,47 +856,40 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ReplaceContextMenu();
     }
 
-    private void ShowDeviceDiagnostics(BluetoothBatteryDevice device)
+    private async Task ShowDeviceDiagnosticsAsync(BluetoothBatteryDevice device)
     {
-        var components = device.Components is null
-            ? AppText.Get("None")
-            : FormatBatteryComponents(device.Components).Trim();
-        var categories = device.Categories.Count == 0
-            ? AppText.Get("NotSpecified")
-            : string.Join(", ", device.Categories);
-        var connection = device.IsConnected switch
+        var adapter = await BluetoothBatteryService.GetAdapterProductAsync();
+        if (_isExiting) return;
+        var connection = AppText.Get(device.IsConnected switch
         {
-            true => AppText.Get("ConnectedState"),
-            false => AppText.Get("NotConnectedState"),
-            _ => AppText.Get("UnknownState")
-        };
-        var source = device.BatterySource switch
+            true => "ConnectedState", false => "NotConnectedState", _ => "UnknownState"
+        });
+        var report = DiagnosticReport.Build(device, adapter, ReadingStatus(device), connection,
+            AppText.Get("DiagnosticReport"), AppText.Get("Unspecified"));
+        using var dialog = new Form { Text = AppText.Get("DeviceDiagnostics"), ClientSize = new Size(510, 325),
+            StartPosition = FormStartPosition.CenterScreen, MinimizeBox = false, MaximizeBox = false };
+        var body = new TextBox { Multiline = true, ReadOnly = true, Text = report,
+            Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical };
+        var copy = new Button { Text = AppText.Get("CopyDiagnostics"), Dock = DockStyle.Bottom, Height = 38 };
+        copy.Click += (_, _) =>
         {
-            BatteryReadingSource.WindowsDeviceProperty => AppText.Get("SourceWindows"),
-            BatteryReadingSource.BluetoothHfp => "Bluetooth HFP",
-            BatteryReadingSource.BluetoothGatt => "BLE GATT Battery Service",
-            BatteryReadingSource.BluetoothGattComponents => AppText.Get("SourceGattComponents"),
-            BatteryReadingSource.PlugAndPlay => AppText.Get("SourcePlugAndPlay"),
-            BatteryReadingSource.AirPodsAdvertisement => "Apple Continuity BLE",
-            BatteryReadingSource.GoogleFastPairAdvertisement => "Google Fast Pair BLE",
-            BatteryReadingSource.NothingRfcomm => "Nothing/CMF RFCOMM",
-            BatteryReadingSource.DualSenseHid => "Bluetooth HID DualSense",
-            _ => AppText.Get("SourceNotFound")
+            try
+            {
+                var content = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                content.SetText(report);
+                var options = new Windows.ApplicationModel.DataTransfer.ClipboardContentOptions
+                    { IsAllowedInHistory = false, IsRoamable = false };
+                if (!Windows.ApplicationModel.DataTransfer.Clipboard.SetContentWithOptions(content, options))
+                    MessageBox.Show(dialog, AppText.Get("ClipboardUnavailable"));
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(dialog, AppText.Get("ClipboardUnavailable"));
+            }
         };
-
-        var text = AppText.Format("DiagnosticsText",
-            GetDisplayName(device), device.Name, connection,
-            device.BatteryPercent is int percent ? $"{percent}%" : AppText.Get("NoData"),
-            source, components, categories,
-            device.BluetoothClassMajor?.ToString() ?? AppText.Get("Unspecified"),
-            device.Address ?? AppText.Get("Unspecified"),
-            device.ContainerId?.ToString("D") ?? AppText.Get("Unspecified"), device.Id);
-
-        MessageBox.Show(
-            text,
-            AppText.Get("DeviceDiagnostics"),
-            MessageBoxButtons.OK,
-            device.BatteryPercent.HasValue ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        dialog.Controls.Add(body);
+        dialog.Controls.Add(copy);
+        dialog.ShowDialog();
     }
 
     private async Task CheckForUpdatesIfNeededAsync()

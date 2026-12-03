@@ -149,3 +149,23 @@ Distributed under the [MIT License](LICENSE).
 ---
 
 Keywords: Windows Bluetooth battery monitor, Bluetooth battery level, Bluetooth headphones battery, earbuds battery percentage, BLE battery indicator, Windows 11 system tray battery app, Bluetooth device charge monitor, C# WinForms Bluetooth.
+
+### Tray settings and compatibility
+
+The single tray icon prefers current readings. When only an old or undated value is available for a connected device, a gray percentage with a dashed underline and a **Last known** tooltip identifies it. The pinned mode uses only the pinned device. An unchanged Windows/HFP value can remain last known throughout a connection.
+
+In **Tray reading**, use **Choose up to three devices**, then enable **Separate device icons**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
+
+### Windows smoke checklist (hardware verification pending)
+
+Run the Release EXE on Windows with the indicated device paired. Record Windows build, adapter model and device firmware alongside each result.
+
+| Check | CMF Buds Pro 2 | DualSense over Bluetooth |
+|---|---|---|
+| Cold start and restart | Inspect source and time. Compare reported left/right/case with the companion app when available. Missing components stay blank. | Confirm the controller is connected over Bluetooth. Check the single reported charge and source. |
+| Sleep and resume, then radio off/on | Old charge must be marked last known until a new report. No low warning from cache. | Repeat with controller connected before sleep. Check that an old HID report never becomes current on resume. |
+| Disconnect and reconnect | Pin the buds, disconnect them with the controller still connected, and confirm no substitute percentage. Reconnect and inspect the next measurement. | Repeat with the controller pinned and buds connected. |
+| Separate icons | Select both devices, restart and disconnect each in turn. Verify icon count, names and menu access. | Check the same sequence and the neutral menu icon after both disconnect. |
+| Alerts | Set a device threshold, compare with global inheritance, disable alerts and exercise snooze on a fresh low report when available. | Repeat with a different threshold. Record an untested case if a suitable level is unavailable. |
+
+Availability of per-component reports depends on the device, firmware and transport. The controller exposes a single battery, while the buds may provide separate components. This checklist records expected behavior for a future hardware run.

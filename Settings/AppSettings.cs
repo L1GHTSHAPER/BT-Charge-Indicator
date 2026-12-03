@@ -6,6 +6,9 @@ internal sealed class AppSettings
 {
     public AppLanguage Language { get; set; } = AppLanguage.Auto;
 
+    public bool SeparateTrayIcons { get; set; }
+    public List<string> TrayDeviceKeys { get; set; } = [];
+
     public bool TraySelectionMissing { get; set; }
 
     public string? SelectedTrayDevice { get; set; }
@@ -28,6 +31,8 @@ internal sealed class AppSettings
 
     public void Normalize()
     {
+        TrayDeviceKeys = (TrayDeviceKeys ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.Auto;
         RefreshIntervalSeconds = RefreshIntervalSeconds is 30 or 60 or 300
             ? RefreshIntervalSeconds
@@ -53,6 +58,14 @@ internal enum AppLanguage
 
 internal sealed class DevicePreferences
 {
+    public int? LowBatteryThreshold { get; set; }
+
+    public int EffectiveThreshold(int global) => LowBatteryThreshold is >= 5 and <= 50
+        ? LowBatteryThreshold.Value : global;
+
+    public bool ShouldWarn(int? percent, bool current, int global) =>
+        current && LowBatteryNotifications && percent <= EffectiveThreshold(global);
+
     public SavedBatteryReading? LastReading { get; set; }
 
     public string? LastKnownName { get; set; }

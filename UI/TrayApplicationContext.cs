@@ -26,7 +26,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly BatteryHistory _history = new();
     private long _sessionBoundary;
     private long _handledBoundary;
-    private BluetoothBatteryDevice? _renderedDevice;
+    private TrayReading _rendered;
+    private readonly List<(NotifyIcon Tray, Icon Image)> _extraIcons = [];
+    private TrayReading[] _extraStates = [];
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _reconnections =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -84,7 +86,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _deviceWatcher.Reconnected += RecordReconnect;
         _deviceWatcher.Start();
 
-        _ = RefreshAsync();
+        _ = RefreshAsync(refreshGattBattery: true);
     }
 
     private void RecordReconnect(string id) => _reconnections[id] = DateTimeOffset.UtcNow;
@@ -119,10 +121,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary)
             {
                 _history.EndSessions();
+                _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
                 UpdateTrayIcon();
             }
-            if (_renderedDevice != TrayDevice())
+            if (!_extraStates.SequenceEqual(ExtraStates()) || _rendered != ReadingFor(TrayDevice()))
             {
                 UpdateTrayIcon();
                 ReplaceContextMenu();
@@ -178,7 +181,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             {
                 return true;
             }
-            if (boundary != Interlocked.Read(ref _sessionBoundary)) return false;
+            if (boundary != Interlocked.Read(ref _sessionBoundary))
+            {
+                _bluetoothService.ResetGattSession();
+                return false;
+            }
             if (_handledBoundary != boundary || result.Availability != BluetoothAvailability.Available)
                 _history.EndSessions();
             _handledBoundary = boundary;
@@ -324,7 +331,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
 
         var refreshItem = new ToolStripMenuItem(AppText.Get("RefreshNow"));
-        refreshItem.Click += async (_, _) => await RefreshAsync();
+        refreshItem.Click += async (_, _) => await RefreshAsync(refreshGattBattery: true);
         menu.Items.Add(refreshItem);
 
         var bluetoothSettingsItem = new ToolStripMenuItem(AppText.Get("BluetoothSettings"));
@@ -346,10 +353,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
             AddSource(GetDeviceKey(candidate), GetDisplayName(candidate));
         void AddSource(string? key, string caption)
         {
-            var item = new ToolStripMenuItem(caption) { Checked = !_settings.TraySelectionMissing && StringComparer.OrdinalIgnoreCase.Equals(key, _settings.SelectedTrayDevice) };
-            item.Click += (_, _) => { _settings.SelectedTrayDevice = key; _settings.TraySelectionMissing = false; SaveDeviceSettings(); };
+            var item = new ToolStripMenuItem(caption) { Checked = !_settings.SeparateTrayIcons && !_settings.TraySelectionMissing && StringComparer.OrdinalIgnoreCase.Equals(key, _settings.SelectedTrayDevice) };
+            item.Click += (_, _) => { _settings.SeparateTrayIcons = false; _settings.SelectedTrayDevice = key; _settings.TraySelectionMissing = false; SaveDeviceSettings(); };
             sourceMenu.DropDownItems.Add(item);
         }
+        var separate = new ToolStripMenuItem(AppText.Get("SeparateIcons")) { Checked = _settings.SeparateTrayIcons };
+        separate.Click += (_, _) => { _settings.SeparateTrayIcons = !_settings.SeparateTrayIcons; SaveDeviceSettings(); };
+        sourceMenu.DropDownItems.Add(separate);
+        var choices = new ToolStripMenuItem(AppText.Get("ChooseTrayDevices"));
+        var keys = _devices.Select(GetDeviceKey).Concat(_settings.TrayDeviceKeys).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in keys)
+        {
+            var selected = _settings.TrayDeviceKeys.Contains(key, StringComparer.OrdinalIgnoreCase);
+            _settings.Devices.TryGetValue(key, out var prefs);
+            var choice = new ToolStripMenuItem(prefs?.CustomName ?? prefs?.LastKnownName ?? AppText.Get("ChooseAgain"))
+            {
+                Checked = selected, Enabled = selected || _settings.TrayDeviceKeys.Count < 3
+            };
+            choice.Click += (_, _) =>
+            {
+                if (selected) _settings.TrayDeviceKeys.RemoveAll(k => StringComparer.OrdinalIgnoreCase.Equals(k, key));
+                else if (_settings.TrayDeviceKeys.Count < 3) _settings.TrayDeviceKeys.Add(key);
+                SaveDeviceSettings();
+            };
+            choices.DropDownItems.Add(choice);
+        }
+        sourceMenu.DropDownItems.Add(choices);
         menu.Items.Add(sourceMenu);
         menu.Items.Add(BuildTrayIconStyleMenu());
         menu.Items.Add(BuildLowBatteryThresholdMenu());
@@ -558,6 +587,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SaveDeviceSettings(updateIcon: false);
         };
         item.DropDownItems.Add(notificationItem);
+        var thresholdMenu = new ToolStripMenuItem(AppText.Format("LowBatteryThreshold",
+            preferences.EffectiveThreshold(_settings.LowBatteryThreshold)));
+        foreach (var threshold in new int?[] { null, 5, 10, 15, 20, 25, 30, 40, 50 })
+        {
+            var option = new ToolStripMenuItem(threshold.HasValue ? $"{threshold}%" : AppText.Get("InheritThreshold"))
+                { Checked = preferences.LowBatteryThreshold == threshold };
+            option.Click += (_, _) =>
+            {
+                preferences.LowBatteryThreshold = threshold;
+                SaveDeviceSettings();
+                ShowLowBatteryNotificationIfNeeded();
+            };
+            thresholdMenu.DropDownItems.Add(option);
+        }
+        item.DropDownItems.Add(thresholdMenu);
 
         var visibleItem = new ToolStripMenuItem(AppText.Get("ShowInList"))
         {
@@ -621,7 +665,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _settings.Language = language;
                 _settingsStore.Save(_settings);
                 AppText.Apply(language);
-                SetTrayText(BuildToolTip());
+                UpdateTrayIcon();
                 ReplaceContextMenu();
                 _connectionNotifications.RefreshLanguage();
             };
@@ -727,6 +771,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var previous = _notifyIcon.ContextMenuStrip;
         _notifyIcon.ContextMenuStrip = BuildContextMenu();
+        foreach (var extra in _extraIcons) extra.Tray.ContextMenuStrip = _notifyIcon.ContextMenuStrip;
         previous?.Dispose();
         // Release outdated previews only after the menu using them is disposed.
         foreach (var key in _trayIconPreviews.Keys
@@ -739,18 +784,73 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void UpdateTrayIcon()
     {
-        _renderedDevice = TrayDevice();
-        var lowestCharge = _renderedDevice?.BatteryPercent;
-
+        _rendered = ReadingFor(TrayDevice());
         var previousIcon = _currentIcon;
-        _currentIcon = TrayIconRenderer.Create(
-            lowestCharge,
-            _settings.IconStyle,
-            _settings.LowBatteryThreshold);
+        _currentIcon = TrayIconRenderer.Create(_rendered.Device?.BatteryPercent, _settings.IconStyle,
+            _rendered.Threshold, lastKnown: !_rendered.Current);
         _notifyIcon.Icon = _currentIcon;
         previousIcon?.Dispose();
 
         SetTrayText(BuildToolTip());
+        RefreshExtraIcons();
+    }
+
+    private IEnumerable<BluetoothBatteryDevice> SeparateDevices()
+    {
+        if (!_settings.SeparateTrayIcons || _availability != BluetoothAvailability.Available) yield break;
+        foreach (var key in _settings.TrayDeviceKeys)
+        {
+            var d = _devices.FirstOrDefault(d => d.IsConnected == true &&
+                StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
+            if (d is not null) yield return d;
+        }
+    }
+
+    private TrayReading ReadingFor(BluetoothBatteryDevice? device) => TrayReading.For(device,
+        device is not null && IsCurrent(device), device is null ? null : GetDevicePreferences(device),
+        _settings.LowBatteryThreshold);
+
+    private TrayReading[] ExtraStates() =>
+        SeparateDevices().Skip(1).Select(d => ReadingFor(d)).ToArray();
+
+    private void RemoveLastExtra()
+    {
+        var extra = _extraIcons[^1];
+        extra.Tray.Visible = false;
+        extra.Tray.ContextMenuStrip = null;
+        extra.Tray.Dispose();
+        extra.Image.Dispose();
+        _extraIcons.RemoveAt(_extraIcons.Count - 1);
+    }
+
+    private void RefreshExtraIcons()
+    {
+        _extraStates = ExtraStates();
+        while (_extraIcons.Count > _extraStates.Length) RemoveLastExtra();
+        for (var i = 0; i < _extraStates.Length; i++)
+        {
+            var (selected, current, threshold) = _extraStates[i];
+            var device = selected!;
+            var image = TrayIconRenderer.Create(device.BatteryPercent, _settings.IconStyle,
+                threshold, lastKnown: !current);
+            if (i == _extraIcons.Count)
+            {
+                var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };
+                tray.MouseClick += NotifyIcon_MouseClick;
+                tray.DoubleClick += (_, _) => OpenBluetoothSettings();
+                _extraIcons.Add((tray, image));
+            }
+            else
+            {
+                var previous = _extraIcons[i];
+                previous.Tray.Icon = image;
+                previous.Image.Dispose();
+                _extraIcons[i] = (previous.Tray, image);
+            }
+            var tip = DeviceToolTip(device);
+            _extraIcons[i].Tray.Text = tip.Length <= 63 ? tip : tip[..60] + "…";
+            _extraIcons[i].Tray.Visible = true;
+        }
     }
 
     private string BuildToolTip()
@@ -762,7 +862,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (_availability != BluetoothAvailability.Available) return GetEmptyStateText();
         var current = TrayDevice();
-        if (current is not null) return $"{GetDisplayName(current)}: {current.BatteryPercent}%";
+        if (current is not null) return DeviceToolTip(current);
+        if (_settings.SeparateTrayIcons) return AppText.Get("NoSelectedOnline");
         if (_settings.SelectedTrayDevice is { } key)
         {
             if (_settings.TraySelectionMissing) return AppText.Get("ChooseAgain");
@@ -779,9 +880,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _availability == BluetoothAvailability.Available && _handledBoundary == Interlocked.Read(ref _sessionBoundary) &&
         !_reconnections.ContainsKey(device.Id) && _history.IsCurrent(GetDeviceKey(device), DateTimeOffset.UtcNow);
 
-    private BluetoothBatteryDevice? TrayDevice() => _settings.TraySelectionMissing ? null : BatteryHistory.Select(
-        _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon && IsCurrent(d)),
-        _settings.SelectedTrayDevice, GetDeviceKey);
+    private string DeviceToolTip(BluetoothBatteryDevice d)
+    {
+        var status = IsCurrent(d) ? AppText.Get("CurrentReading") :
+            d.BatteryPercent.HasValue ? AppText.Get("LastKnown") : AppText.Get("NoData");
+        var value = d.BatteryPercent.HasValue ? $" {d.BatteryPercent}%" : "";
+        return $"{status}{value} · {GetDisplayName(d)}";
+    }
+
+    private BluetoothBatteryDevice? TrayDevice()
+    {
+        if (_settings.SeparateTrayIcons) return SeparateDevices().FirstOrDefault();
+        if (_settings.TraySelectionMissing || _availability != BluetoothAvailability.Available) return null;
+        var eligible = _devices.Where(d => d.IsConnected == true && d.BatteryPercent.HasValue &&
+            GetDevicePreferences(d).IncludeInTrayIcon);
+        return BatteryHistory.Select(eligible.Where(IsCurrent), _settings.SelectedTrayDevice, GetDeviceKey)
+            ?? BatteryHistory.Select(eligible, _settings.SelectedTrayDevice, GetDeviceKey);
+    }
 
     private string ReadingStatus(BluetoothBatteryDevice d) =>
         _availability != BluetoothAvailability.Available ? GetEmptyStateText() :
@@ -1053,8 +1168,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var currentlyLow = _devices
             .Where(device => device is { IsConnected: true, BatteryPercent: not null } &&
-                             IsCurrent(device) && device.BatteryPercent <= _settings.LowBatteryThreshold &&
-                             GetDevicePreferences(device).LowBatteryNotifications)
+                             GetDevicePreferences(device).ShouldWarn(device.BatteryPercent, IsCurrent(device), _settings.LowBatteryThreshold))
             .ToArray();
 
         var recoveredIds = _lowBatteryNotifications
@@ -1128,7 +1242,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 (Name: AppText.Get("CaseShort"), Percentage: device.Components.CasePercent)
             }
             .Where(component => component.Percentage.HasValue &&
-                                component.Percentage <= _settings.LowBatteryThreshold)
+                                component.Percentage <= GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold))
             .Select(component => $"{component.Name} {component.Percentage}%")
             .ToArray();
 
@@ -1183,6 +1297,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _deviceWatcher.Dispose();
         _connectionNotifications.Idle -= ConnectionNotifications_Idle;
         _connectionNotifications.Dispose();
+        while (_extraIcons.Count > 0) RemoveLastExtra();
         _notifyIcon.Visible = false;
         _notifyIcon.ContextMenuStrip?.Dispose();
         _notifyIcon.Dispose();

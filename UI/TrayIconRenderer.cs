@@ -7,9 +7,9 @@ namespace BTChargeIndicator.UI;
 
 internal static class TrayIconRenderer
 {
-    public static Icon Create(int? percentage, TrayIconStyle style, int lowBatteryThreshold)
+    public static Icon Create(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false)
     {
-        using var bitmap = CreateBitmap(percentage, style, lowBatteryThreshold);
+        using var bitmap = CreateBitmap(percentage, style, lowBatteryThreshold, lastKnown);
         var handle = bitmap.GetHicon();
         try
         {
@@ -22,13 +22,21 @@ internal static class TrayIconRenderer
         }
     }
 
-    public static Bitmap CreateBitmap(int? percentage, TrayIconStyle style, int lowBatteryThreshold)
+    public static Bitmap CreateBitmap(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false)
     {
         var bitmap = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
         try
         {
             using var graphics = Graphics.FromImage(bitmap);
-            Draw(graphics, percentage, style, lowBatteryThreshold);
+            if (lastKnown && percentage.HasValue)
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                DrawTile(graphics, Color.DimGray);
+                DrawPercentage(graphics, percentage);
+                using var underline = new Pen(Color.White, 2) { DashStyle = DashStyle.Dash };
+                graphics.DrawLine(underline, 5, 28, 27, 28);
+            }
+            else Draw(graphics, percentage, style, lowBatteryThreshold);
             return bitmap;
         }
         catch

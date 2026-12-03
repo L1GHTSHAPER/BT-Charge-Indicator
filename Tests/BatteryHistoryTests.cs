@@ -66,6 +66,19 @@ internal static class BatteryHistoryTests
         history.Restore("a", a);
         history.Observe("a", a with { BatteryPercent = null, MeasuredAt = null }, later);
         Check(!history.IsCurrent("a", later), "Persisted reading after restart stays stale");
+        foreach (var source in new[] { BatteryReadingSource.BluetoothHfp, BatteryReadingSource.WindowsDeviceProperty })
+        {
+            var stable = Sample("stable", 62, source) with { MeasuredAt = null };
+            var baseline = new BatteryHistory();
+            for (var scan = 0; scan < 5; scan++)
+            {
+                if (scan == 2 || scan == 3) baseline.EndSessions(); // resume and radio on
+                if (scan == 4) baseline.EndSession("stable", later);
+                var observed = baseline.Observe("stable", stable, later.AddMinutes(scan));
+                Check(observed.BatteryPercent == 62 && observed.MeasuredAt is null &&
+                    !baseline.IsCurrent("stable", later.AddMinutes(scan)), "Stable undated 62% " + source);
+            }
+        }
         var old = JsonSerializer.Deserialize<AppSettings>(
             """{"Language":1,"LowBatteryThreshold":15,"IconStyle":8,"Devices":{"H":{"CustomName":"Mine","IsHidden":true,"IncludeInTrayIcon":false}}}""")!;
         old.Normalize();

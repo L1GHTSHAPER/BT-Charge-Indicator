@@ -393,4 +393,5 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="SeparateIcons" xml:space="preserve"><value>Separate device icons</value></data>
   <data name="ChooseTrayDevices" xml:space="preserve"><value>Choose up to three devices</value></data>
   <data name="NoSelectedOnline" xml:space="preserve"><value>No selected device connected</value></data>
+  <data name="InheritThreshold" xml:space="preserve"><value>Use global threshold</value></data>
 </root>

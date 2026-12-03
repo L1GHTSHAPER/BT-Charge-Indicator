@@ -92,6 +92,15 @@ internal static class BatteryHistoryTests
         var savedIcons = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!;
         Check(savedIcons.SeparateTrayIcons && savedIcons.TrayDeviceKeys.SequenceEqual(new[] { "a", "b", "c" }),
             "Three distinct selected icons persist");
+        var prefs = old.Devices["h"];
+        Check(prefs.LowBatteryThreshold is null && prefs.ShouldWarn(15, true, 15) &&
+            !prefs.ShouldWarn(16, true, 15), "Legacy profiles inherit the global threshold");
+        prefs.LowBatteryThreshold = 30;
+        Check(prefs.ShouldWarn(30, true, 10) && !prefs.ShouldWarn(2, false, 50), "Override requires fresh sample");
+        Check(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!.Devices["H"].LowBatteryThreshold == 30,
+            "Device threshold survives restart");
+        prefs.LowBatteryNotifications = false;
+        Check(!prefs.ShouldWarn(2, true, 50), "Disabled device remains quiet");
         old.SelectedTrayDevice = "a";
         Check(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!.SelectedTrayDevice == "a",
             "Selected key survives restart");

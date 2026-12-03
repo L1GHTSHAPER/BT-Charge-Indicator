@@ -393,4 +393,5 @@ Windows: {1}
   <data name="SeparateIcons" xml:space="preserve"><value>Отдельные значки устройств</value></data>
   <data name="ChooseTrayDevices" xml:space="preserve"><value>Выбрать до трёх устройств</value></data>
   <data name="NoSelectedOnline" xml:space="preserve"><value>Нет подключённых выбранных устройств</value></data>
+  <data name="InheritThreshold" xml:space="preserve"><value>Использовать общий порог</value></data>
 </root>

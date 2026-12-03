@@ -583,6 +583,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SaveDeviceSettings(updateIcon: false);
         };
         item.DropDownItems.Add(notificationItem);
+        var thresholdMenu = new ToolStripMenuItem(AppText.Format("LowBatteryThreshold",
+            preferences.EffectiveThreshold(_settings.LowBatteryThreshold)));
+        foreach (var threshold in new int?[] { null, 5, 10, 15, 20, 25, 30, 40, 50 })
+        {
+            var option = new ToolStripMenuItem(threshold.HasValue ? $"{threshold}%" : AppText.Get("InheritThreshold"))
+                { Checked = preferences.LowBatteryThreshold == threshold };
+            option.Click += (_, _) =>
+            {
+                preferences.LowBatteryThreshold = threshold;
+                SaveDeviceSettings();
+                ShowLowBatteryNotificationIfNeeded();
+            };
+            thresholdMenu.DropDownItems.Add(option);
+        }
+        item.DropDownItems.Add(thresholdMenu);
 
         var visibleItem = new ToolStripMenuItem(AppText.Get("ShowInList"))
         {
@@ -1149,8 +1164,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var currentlyLow = _devices
             .Where(device => device is { IsConnected: true, BatteryPercent: not null } &&
-                             IsCurrent(device) && device.BatteryPercent <= _settings.LowBatteryThreshold &&
-                             GetDevicePreferences(device).LowBatteryNotifications)
+                             GetDevicePreferences(device).ShouldWarn(device.BatteryPercent, IsCurrent(device), _settings.LowBatteryThreshold))
             .ToArray();
 
         var recoveredIds = _lowBatteryNotifications
@@ -1224,7 +1238,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 (Name: AppText.Get("CaseShort"), Percentage: device.Components.CasePercent)
             }
             .Where(component => component.Percentage.HasValue &&
-                                component.Percentage <= _settings.LowBatteryThreshold)
+                                component.Percentage <= GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold))
             .Select(component => $"{component.Name} {component.Percentage}%")
             .ToArray();
 

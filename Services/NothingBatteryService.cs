@@ -33,9 +33,16 @@ internal sealed class NothingBatteryService
         string? bluetoothAddress,
         TimeSpan timeout)
     {
+        var attempt = await ReadWithStatusAsync(bluetoothAddress, timeout);
+        return attempt.Reading;
+    }
+
+    public async Task<(TwsBatteryReading? Reading, bool Failed)> ReadWithStatusAsync(
+        string? bluetoothAddress, TimeSpan timeout)
+    {
         if (!TryParseAddress(bluetoothAddress, out var address))
         {
-            return null;
+            return (null, false);
         }
 
         lock (_syncRoot)
@@ -43,7 +50,7 @@ internal sealed class NothingBatteryService
             if (_cache.TryGetValue(address, out var cached) &&
                 DateTimeOffset.UtcNow - cached.Timestamp <= CacheLifetime)
             {
-                return cached.Reading;
+                return (cached.Reading, false);
             }
         }
 
@@ -54,15 +61,16 @@ internal sealed class NothingBatteryService
             {
                 lock (_syncRoot)
                 {
+                    reading = reading with { MeasuredAt = DateTimeOffset.UtcNow };
                     _cache[address] = new CachedReading(reading, DateTimeOffset.UtcNow);
                 }
             }
 
-            return reading;
+            return (reading, false);
         }
         catch
         {
-            return null;
+            return (null, true);
         }
     }
 
@@ -79,7 +87,7 @@ internal sealed class NothingBatteryService
         var result = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
         if (result.Error != BluetoothError.Success)
         {
-            return null;
+            throw new IOException();
         }
 
         var services = result.Services
@@ -87,18 +95,24 @@ internal sealed class NothingBatteryService
             .OrderBy(service => ServicePriority(service.ServiceId.Uuid))
             .ToArray();
 
+        var failed = false;
         foreach (var service in services)
         {
             using (service)
             {
-                var reading = await TryReadServiceAsync(service, timeout);
-                if (reading is not null)
+                try
                 {
-                    return reading;
+                    var reading = await TryReadServiceAsync(service, timeout);
+                    if (reading is not null) return reading;
+                }
+                catch (Exception)
+                {
+                    failed = true;
                 }
             }
         }
 
+        if (failed) throw new IOException();
         return null;
     }
 
@@ -136,84 +150,77 @@ internal sealed class NothingBatteryService
         TimeSpan timeout)
     {
         using var socket = new StreamSocket();
-        try
+        var connectTimeout = TimeSpan.FromMilliseconds(Math.Min(timeout.TotalMilliseconds, 1500));
+        await socket.ConnectAsync(
+                service.ConnectionHostName,
+                service.ConnectionServiceName,
+                SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication)
+            .AsTask()
+            .WaitAsync(connectTimeout);
+
+        using var writer = new DataWriter(socket.OutputStream);
+        using var reader = new DataReader(socket.InputStream)
         {
-            var connectTimeout = TimeSpan.FromMilliseconds(Math.Min(timeout.TotalMilliseconds, 1500));
-            await socket.ConnectAsync(
-                    service.ConnectionHostName,
-                    service.ConnectionServiceName,
-                    SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication)
-                .AsTask()
-                .WaitAsync(connectTimeout);
+            InputStreamOptions = InputStreamOptions.Partial
+        };
 
-            using var writer = new DataWriter(socket.OutputStream);
-            using var reader = new DataReader(socket.InputStream)
+        byte sequence = 1;
+        var probe = BuildFrame(GetProtocolVersion, [], sequence++);
+        var legacyProbe = new byte[] { 0x02, 0x03, 0x00, 0x00 };
+        writer.WriteBytes(probe.Concat(legacyProbe).ToArray());
+        await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+
+        var buffer = new List<byte>();
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        var activationSent = false;
+        var batteryQuerySent = false;
+        var activationSentAt = DateTimeOffset.MinValue;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var remaining = deadline - DateTimeOffset.UtcNow;
+            var readWindow = remaining < TimeSpan.FromMilliseconds(500)
+                ? remaining
+                : TimeSpan.FromMilliseconds(500);
+
+            try
             {
-                InputStreamOptions = InputStreamOptions.Partial
-            };
-
-            byte sequence = 1;
-            var probe = BuildFrame(GetProtocolVersion, [], sequence++);
-            var legacyProbe = new byte[] { 0x02, 0x03, 0x00, 0x00 };
-            writer.WriteBytes(probe.Concat(legacyProbe).ToArray());
-            await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
-
-            var buffer = new List<byte>();
-            var deadline = DateTimeOffset.UtcNow + timeout;
-            var activationSent = false;
-            var batteryQuerySent = false;
-            var activationSentAt = DateTimeOffset.MinValue;
-
-            while (DateTimeOffset.UtcNow < deadline)
-            {
-                var remaining = deadline - DateTimeOffset.UtcNow;
-                var readWindow = remaining < TimeSpan.FromMilliseconds(500)
-                    ? remaining
-                    : TimeSpan.FromMilliseconds(500);
-
-                try
+                var loaded = await reader.LoadAsync(256).AsTask().WaitAsync(readWindow);
+                if (loaded > 0)
                 {
-                    var loaded = await reader.LoadAsync(256).AsTask().WaitAsync(readWindow);
-                    if (loaded > 0)
-                    {
-                        var bytes = new byte[loaded];
-                        reader.ReadBytes(bytes);
-                        buffer.AddRange(bytes);
-                    }
+                    var bytes = new byte[loaded];
+                    reader.ReadBytes(bytes);
+                    buffer.AddRange(bytes);
                 }
-                catch (TimeoutException)
-                {
-                    // Use the timeout tick to send a battery fallback after activation.
-                }
-
-                var parsed = ParseIncoming(buffer);
-                if (parsed.Battery is not null)
-                {
-                    return parsed.Battery;
-                }
-
-                if (parsed.ProtocolVersionReceived && !activationSent)
-                {
-                    writer.WriteBytes(BuildFrame(SetActivated, [], sequence++));
-                    await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
-                    activationSent = true;
-                    activationSentAt = DateTimeOffset.UtcNow;
-                }
-
-                if (!batteryQuerySent &&
-                    (parsed.ActivationAcknowledged ||
-                     activationSent && DateTimeOffset.UtcNow - activationSentAt >= TimeSpan.FromMilliseconds(700)))
-                {
-                    writer.WriteBytes(BuildFrame(GetBattery, [], sequence++));
-                    await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
-                    batteryQuerySent = true;
-                }
-
             }
-        }
-        catch
-        {
-            // Unsupported or busy companion services are expected and skipped.
+            catch (TimeoutException)
+            {
+                // Use the timeout tick to send a battery fallback after activation.
+            }
+
+            var parsed = ParseIncoming(buffer);
+            if (parsed.Battery is not null)
+            {
+                return parsed.Battery;
+            }
+
+            if (parsed.ProtocolVersionReceived && !activationSent)
+            {
+                writer.WriteBytes(BuildFrame(SetActivated, [], sequence++));
+                await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+                activationSent = true;
+                activationSentAt = DateTimeOffset.UtcNow;
+            }
+
+            if (!batteryQuerySent &&
+                (parsed.ActivationAcknowledged ||
+                 activationSent && DateTimeOffset.UtcNow - activationSentAt >= TimeSpan.FromMilliseconds(700)))
+            {
+                writer.WriteBytes(BuildFrame(GetBattery, [], sequence++));
+                await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+                batteryQuerySent = true;
+            }
+
         }
 
         return null;

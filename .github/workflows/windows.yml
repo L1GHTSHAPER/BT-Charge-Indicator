@@ -1,0 +1,23 @@
+name: Windows build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build BTChargeIndicator.csproj -c Release
+      - run: dotnet run --project Tests/BTChargeIndicator.ProtocolTests.csproj -c Release
+      - run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BTChargeIndicator-win-x64
+          path: dist/BTChargeIndicator.exe
+          if-no-files-found: error

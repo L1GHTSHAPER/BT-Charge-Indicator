@@ -1,8 +1,14 @@
+using BTChargeIndicator.Models;
+
 namespace BTChargeIndicator.Settings;
 
 internal sealed class AppSettings
 {
     public AppLanguage Language { get; set; } = AppLanguage.Auto;
+
+    public bool TraySelectionMissing { get; set; }
+
+    public string? SelectedTrayDevice { get; set; }
 
     public int RefreshIntervalSeconds { get; set; } = 60;
 
@@ -47,6 +53,8 @@ internal enum AppLanguage
 
 internal sealed class DevicePreferences
 {
+    public SavedBatteryReading? LastReading { get; set; }
+
     public string? LastKnownName { get; set; }
 
     public string? CustomName { get; set; }
@@ -72,3 +80,5 @@ internal enum TrayIconStyle
     Gradient = 8,
     Gauge = 9
 }
+
+internal sealed record SavedBatteryReading(int Percent, DateTimeOffset Time, BatteryReadingSource Source, BatteryComponents? Components);

@@ -2,6 +2,7 @@ using BTChargeIndicator.Services;
 using BTChargeIndicator.Models;
 using Windows.Devices.Bluetooth;
 
+BatteryHistoryTests.Run();
 await LocalizationTests.RunAsync();
 
 var fastPairShow = FastPairBatteryService.ParseServiceData(

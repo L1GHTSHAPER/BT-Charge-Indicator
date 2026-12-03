@@ -166,7 +166,7 @@ internal sealed class FastPairBatteryService : IDisposable
                     if (parsed.ShouldShow)
                     {
                         _readings[args.BluetoothAddress] = new CachedReading(
-                            parsed,
+                            parsed with { Battery = parsed.Battery with { MeasuredAt = args.Timestamp } },
                             DateTimeOffset.UtcNow,
                             args.RawSignalStrengthInDBm);
                     }

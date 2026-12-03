@@ -171,6 +171,7 @@ internal sealed class AirPodsBatteryService : IDisposable
                     continue;
                 }
 
+                reading = reading with { MeasuredAt = args.Timestamp };
                 lock (_syncRoot)
                 {
                     _readings[args.BluetoothAddress] = new CachedReading(
@@ -273,4 +274,7 @@ internal sealed record AirPodsBatteryReading(
     int BatteryPercent,
     int? LeftBatteryPercent,
     int? RightBatteryPercent,
-    int? CaseBatteryPercent);
+    int? CaseBatteryPercent)
+{
+    public DateTimeOffset? MeasuredAt { get; init; }
+}

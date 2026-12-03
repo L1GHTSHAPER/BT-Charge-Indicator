@@ -90,6 +90,8 @@ internal static class BatteryHistoryTests
         Check(!TrayReading.For(charge45, false, override50, 20).Current &&
             TrayReading.For(null, false, null, 20).Device is null, "Stale and empty icon states");
 
+        VerifyGattScans(a with { BatterySource = BatteryReadingSource.WindowsDeviceProperty, MeasuredAt = null }, t)
+            .GetAwaiter().GetResult();
         var old = JsonSerializer.Deserialize<AppSettings>(
             """{"Language":1,"LowBatteryThreshold":15,"IconStyle":8,"Devices":{"H":{"CustomName":"Mine","IsHidden":true,"IncludeInTrayIcon":false}}}""")!;
         old.Normalize();
@@ -121,6 +123,40 @@ internal static class BatteryHistoryTests
             "{0} {1} {2} {3} {4} {5} {6} {7} {8}", "unknown");
         Check(adapter == "1234:ABCD" && report.Contains("62%") && !report.Contains(a.Address!) &&
             !report.Contains(a.ContainerId.ToString()!) && !report.Contains("PRIVATE"), "Redacted diagnostics");
+    }
+
+    private static async Task VerifyGattScans(BluetoothBatteryDevice snapshot, DateTimeOffset start)
+    {
+        var probes = new GattProbeHistory();
+        var history = new BatteryHistory();
+        var reads = 0;
+        var clock = start;
+        Task<BluetoothBatteryDevice> Measure(BluetoothBatteryDevice device)
+        {
+            reads++;
+            return Task.FromResult(device with { BatterySource = BatteryReadingSource.BluetoothGatt,
+                MeasuredAt = clock, BatteryPercent = 45 });
+        }
+        async Task<BluetoothBatteryDevice> Scan(int seconds, bool discover)
+        {
+            clock = start.AddSeconds(seconds);
+            var result = await probes.ReadAsync(snapshot, discover, clock, Measure);
+            return history.Observe(snapshot.Id, result, clock);
+        }
+        await Scan(0, true); // connection event
+        Check((await Scan(1, false)).MeasuredAt == start && reads == 1 && history.IsCurrent(snapshot.Id, clock),
+            "Rapid regular scan retains GATT measurement without advancing its time");
+        Check((await Scan(30, false)).MeasuredAt == clock && reads == 2 && history.IsCurrent(snapshot.Id, clock),
+            "Scheduled scan remeasures discovered GATT despite Windows property");
+        Check((await Scan(36, true)).MeasuredAt == clock && reads == 3, "Manual scan obtains a new GATT value");
+        history.EndSessions();
+        await Scan(37, false);
+        Check(!history.IsCurrent(snapshot.Id, clock), "Burst cache cannot cross a session boundary");
+        probes.Retain([]);
+        await Scan(38, false);
+        Check(!history.IsCurrent(snapshot.Id, clock) && reads == 3, "Disconnected device loses discovery state");
+        await Scan(39, true);
+        Check(history.IsCurrent(snapshot.Id, clock) && reads == 4, "Reconnect requires a new measurement");
     }
 
     private static void Check(bool condition, string scenario)

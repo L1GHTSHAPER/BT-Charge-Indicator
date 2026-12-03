@@ -86,7 +86,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _deviceWatcher.Reconnected += RecordReconnect;
         _deviceWatcher.Start();
 
-        _ = RefreshAsync();
+        _ = RefreshAsync(refreshGattBattery: true);
     }
 
     private void RecordReconnect(string id) => _reconnections[id] = DateTimeOffset.UtcNow;
@@ -121,6 +121,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary)
             {
                 _history.EndSessions();
+                _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
                 UpdateTrayIcon();
             }
@@ -180,7 +181,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             {
                 return true;
             }
-            if (boundary != Interlocked.Read(ref _sessionBoundary)) return false;
+            if (boundary != Interlocked.Read(ref _sessionBoundary))
+            {
+                _bluetoothService.ResetGattSession();
+                return false;
+            }
             if (_handledBoundary != boundary || result.Availability != BluetoothAvailability.Available)
                 _history.EndSessions();
             _handledBoundary = boundary;
@@ -326,7 +331,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
 
         var refreshItem = new ToolStripMenuItem(AppText.Get("RefreshNow"));
-        refreshItem.Click += async (_, _) => await RefreshAsync();
+        refreshItem.Click += async (_, _) => await RefreshAsync(refreshGattBattery: true);
         menu.Items.Add(refreshItem);
 
         var bluetoothSettingsItem = new ToolStripMenuItem(AppText.Get("BluetoothSettings"));

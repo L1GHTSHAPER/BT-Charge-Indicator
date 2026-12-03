@@ -9,6 +9,7 @@ internal sealed record BluetoothBatteryDevice(
     Guid? ContainerId)
 {
     public DateTimeOffset? MeasuredAt { get; init; }
+    public ReadingAttempt Attempt { get; init; }
     public bool LastKnownOnly { get; init; }
     public bool ReadFailed { get; init; }
 
@@ -18,6 +19,8 @@ internal sealed record BluetoothBatteryDevice(
 
     public IReadOnlyList<string> Categories { get; init; } = [];
 
+    // Set only from a decoded protocol model code. Device display names are user-editable.
+    public string? ProtocolModel { get; init; }
     public ushort? VendorId { get; init; }
     public ushort? ProductId { get; init; }
 
@@ -42,6 +45,8 @@ internal enum BatteryReadingSource
     NothingRfcomm,
     DualSenseHid
 }
+
+internal enum ReadingAttempt { NoData, Success, Cached, Error }
 
 internal enum BluetoothAvailability
 {

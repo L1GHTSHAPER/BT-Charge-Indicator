@@ -1,0 +1,90 @@
+using System.Text.Json;
+using BTChargeIndicator.Models;
+using BTChargeIndicator.Services;
+using BTChargeIndicator.Settings;
+
+internal static class BatteryHistoryTests
+{
+    public static void Run()
+    {
+        var history = new BatteryHistory();
+        var t = DateTimeOffset.UnixEpoch;
+        BluetoothBatteryDevice Sample(string id, int? value, BatteryReadingSource source) =>
+            new(id, "PRIVATE-NAME", value, true, "AA:BB:CC:DD:EE:FF", Guid.NewGuid())
+            { BatterySource = source, MeasuredAt = t };
+        var a = Sample("a", 62, BatteryReadingSource.BluetoothGatt);
+        var b = Sample("b", 35, BatteryReadingSource.DualSenseHid);
+        var devices = new[] { a, b };
+        BluetoothBatteryDevice? Pick(string? key = null) => BatteryHistory.Select(
+            devices.Where(d => history.IsCurrent(d.Id, t)), key, d => d.Id);
+        history.Observe("a", a, t);
+        history.Observe("b", b, t);
+        Check(Pick() == b, "62/35 minimum");
+        history.Observe("b", b with { IsConnected = false }, t);
+        Check(Pick() == a && Pick("b") is null, "Disconnect minimum and selected device");
+        history.Observe("a", a with { IsConnected = false }, t);
+        Check(Pick() is null, "Disconnect both");
+        var later = t.AddSeconds(5);
+        history.Observe("b", b, later);
+        Check(!history.IsCurrent("b", later), "Reconnect before a new sample");
+        history.Observe("b", b with { MeasuredAt = later }, later);
+        Check(history.IsCurrent("b", later), "New report after reconnect");
+        foreach (var transition in new[] { "resume", "radio on" })
+        {
+            history.EndSessions();
+            later = later.AddSeconds(1);
+            history.Observe("b", b, later);
+            Check(!history.IsCurrent("b", later), transition + " rejects cache");
+            history.Observe("b", b with { MeasuredAt = later }, later);
+            Check(history.IsCurrent("b", later), transition + " accepts new report");
+        }
+        foreach (var (source, ttl) in new[] {
+            (BatteryReadingSource.NothingRfcomm, 45), (BatteryReadingSource.GoogleFastPairAdvertisement, 120),
+            (BatteryReadingSource.AirPodsAdvertisement, 600), (BatteryReadingSource.BluetoothGatt, 300) })
+        {
+            var sample = Sample("ttl", 12, source);
+            history.Observe("ttl", sample, t);
+            Check(history.IsCurrent("ttl", t.AddSeconds(ttl)), "Freshness inclusive boundary " + source);
+            var replay = history.Observe("ttl", sample, t.AddSeconds(ttl + 1));
+            Check(replay.MeasuredAt == t && !history.IsCurrent("ttl", t.AddSeconds(ttl + 1)), "Cache TTL " + source);
+        }
+        var prop = Sample("p", 40, BatteryReadingSource.BluetoothHfp) with { MeasuredAt = null };
+        history.Observe("p", prop, t);
+        Check(!history.IsCurrent("p", t), "Undated baseline");
+        prop = prop with { BatteryPercent = 39 };
+        history.Observe("p", prop, later);
+        Check(history.IsCurrent("p", later), "Changed Windows property");
+        Check(history.Observe("p", prop, later.AddMinutes(1)).MeasuredAt == later, "Repeated property");
+        foreach (var failed in new[] { true, false })
+        {
+            var result = history.Observe("p", prop with { BatteryPercent = null, ReadFailed = failed }, later);
+            Check(result.MeasuredAt == later && result.BatteryPercent == 39 && result.ReadFailed == failed &&
+                !history.IsCurrent("p", later), "Error and missing data retain last success");
+        }
+        history.ForgetMissing([]);
+        Check(!history.IsCurrent("b", later), "Unpaired device");
+        history.Restore("a", a);
+        history.Observe("a", a with { BatteryPercent = null, MeasuredAt = null }, later);
+        Check(!history.IsCurrent("a", later), "Persisted reading after restart stays stale");
+        var old = JsonSerializer.Deserialize<AppSettings>(
+            """{"Language":1,"LowBatteryThreshold":15,"IconStyle":8,"Devices":{"H":{"CustomName":"Mine","IsHidden":true,"IncludeInTrayIcon":false}}}""")!;
+        old.Normalize();
+        Check(old.SelectedTrayDevice is null && old.Language == AppLanguage.Russian && old.LowBatteryThreshold == 15 &&
+            old.IconStyle == TrayIconStyle.Gradient && old.Devices["h"] is { CustomName: "Mine", IsHidden: true,
+                IncludeInTrayIcon: false }, "1.8 settings migration");
+        old.SelectedTrayDevice = "a";
+        Check(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!.SelectedTrayDevice == "a",
+            "Selected key survives restart");
+
+        var adapter = DiagnosticReport.ProductCode([@"USB\VID_1234&PID_ABCD\PRIVATE-SERIAL"]);
+        var report = DiagnosticReport.Build(a, adapter, "Current", "Connected",
+            "{0} {1} {2} {3} {4} {5} {6} {7} {8}", "unknown");
+        Check(adapter == "1234:ABCD" && report.Contains("62%") && !report.Contains(a.Address!) &&
+            !report.Contains(a.ContainerId.ToString()!) && !report.Contains("PRIVATE"), "Redacted diagnostics");
+    }
+
+    private static void Check(bool condition, string scenario)
+    {
+        if (!condition) throw new InvalidOperationException(scenario);
+    }
+}

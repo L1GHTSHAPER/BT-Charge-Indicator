@@ -77,7 +77,7 @@ internal static class DualSenseBatteryService
     private static async Task<DualSenseBatteryReading?> TryReadDeviceAsync(DeviceInformation device)
     {
         using var handle = OpenDevice(device.Id);
-        if (handle.IsInvalid || !IsSupportedDualSense(handle))
+        if (handle.IsInvalid || ReadProductId(handle) is not ushort productId)
         {
             return null;
         }
@@ -95,7 +95,7 @@ internal static class DualSenseBatteryService
             var battery = ParseBluetoothBatteryPercent(buffer.AsSpan(0, bytesRead));
             if (battery.HasValue)
             {
-                return new DualSenseBatteryReading(ReadContainerId(device), battery.Value);
+                return new DualSenseBatteryReading(ReadContainerId(device), battery.Value, productId);
             }
 
             // Bluetooth starts with a short 0x01 report. Requesting calibration switches the
@@ -117,7 +117,7 @@ internal static class DualSenseBatteryService
                 battery = ParseBluetoothBatteryPercent(buffer.AsSpan(0, bytesRead));
                 if (battery.HasValue)
                 {
-                    return new DualSenseBatteryReading(ReadContainerId(device), battery.Value);
+                    return new DualSenseBatteryReading(ReadContainerId(device), battery.Value, productId);
                 }
             }
         }
@@ -172,12 +172,12 @@ internal static class DualSenseBatteryService
             IntPtr.Zero);
     }
 
-    private static bool IsSupportedDualSense(SafeFileHandle handle)
+    private static ushort? ReadProductId(SafeFileHandle handle)
     {
         var attributes = new HiddAttributes { Size = Marshal.SizeOf<HiddAttributes>() };
         return NativeMethods.HidD_GetAttributes(handle, ref attributes) &&
                attributes.VendorId == SonyVendorId &&
-               attributes.ProductId is DualSenseProductId or DualSenseEdgeProductId;
+               attributes.ProductId is DualSenseProductId or DualSenseEdgeProductId ? attributes.ProductId : null;
     }
 
     private static bool EnableFullBluetoothReports(SafeFileHandle handle)
@@ -237,7 +237,7 @@ internal static class DualSenseBatteryService
     }
 }
 
-internal sealed record DualSenseBatteryReading(Guid? ContainerId, int BatteryPercent)
+internal sealed record DualSenseBatteryReading(Guid? ContainerId, int BatteryPercent, ushort ProductId)
 {
     public DateTimeOffset MeasuredAt { get; } = DateTimeOffset.UtcNow;
 }

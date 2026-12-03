@@ -22,10 +22,10 @@ internal static class DiagnosticReport
         string connection, string template, string unavailable)
     {
         var model = device.VendorId is ushort vendor && device.ProductId is ushort product
-            ? $"{vendor:X4}:{product:X4}" : unavailable;
+            ? $"{vendor:X4}:{product:X4}" : device.ProtocolModel ?? unavailable;
         return string.Format(template, typeof(DiagnosticReport).Assembly.GetName().Version,
             Environment.OSVersion.Version, model, adapterCode ?? unavailable, connection, status,
             device.BatteryPercent is int charge ? $"{charge}%" : unavailable,
-            device.MeasuredAt?.ToString("u") ?? unavailable, device.BatterySource);
+            device.MeasuredAt?.ToString("u") ?? unavailable, device.BatterySource, device.Attempt);
     }
 }

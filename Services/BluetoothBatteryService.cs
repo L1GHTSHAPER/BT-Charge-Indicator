@@ -100,7 +100,7 @@ internal sealed class BluetoothBatteryService : IDisposable
             {
                 var reads = nothingCandidates.Select(async device => new NothingDeviceReading(
                     device.Id,
-                    await _nothingBatteryService.GetReadingAsync(
+                    await _nothingBatteryService.ReadWithStatusAsync(
                         device.Address,
                         TimeSpan.FromSeconds(4))));
                 devices = ApplyNothingBatteryReadings(devices, await Task.WhenAll(reads));
@@ -243,8 +243,9 @@ internal sealed class BluetoothBatteryService : IDisposable
                 StringComparer.OrdinalIgnoreCase)
             .Select(group => group
                 .OrderByDescending(device => device.Components is not null)
-                .ThenByDescending(device => device.BatteryPercent.HasValue)
+                .ThenByDescending(device => device.MeasuredAt.HasValue)
                 .ThenByDescending(device => device.IsConnected == true)
+                .ThenByDescending(device => device.BatteryPercent.HasValue)
                 .First())
             .OrderByDescending(device => device.IsConnected == true)
             .ThenBy(device => device.BatteryPercent ?? int.MaxValue)
@@ -293,7 +294,6 @@ internal sealed class BluetoothBatteryService : IDisposable
                 : device with
                 {
                     BatteryPercent = reading.BatteryPercent,
-
                     BatterySource = BatteryReadingSource.PlugAndPlay
                 };
         }).ToArray();
@@ -312,7 +312,7 @@ internal sealed class BluetoothBatteryService : IDisposable
 
         return devices.Select(device =>
         {
-            if (device.BatteryPercent.HasValue)
+            if (device.MeasuredAt.HasValue)
             {
                 return device;
             }
@@ -337,6 +337,8 @@ internal sealed class BluetoothBatteryService : IDisposable
                     IsConnected = true,
                     ReadFailed = false,
                     MeasuredAt = reading.MeasuredAt,
+                    VendorId = 0x054C,
+                    ProductId = reading.ProductId,
                     BatterySource = BatteryReadingSource.DualSenseHid
                 };
         }).ToArray();
@@ -371,6 +373,7 @@ internal sealed class BluetoothBatteryService : IDisposable
                 BatteryPercent = reading.BatteryPercent,
                 ReadFailed = false,
                 MeasuredAt = reading.MeasuredAt,
+                ProtocolModel = reading.ModelName,
                 BatterySource = BatteryReadingSource.AirPodsAdvertisement,
                 Components = new BatteryComponents(
                     reading.LeftBatteryPercent,
@@ -391,12 +394,11 @@ internal sealed class BluetoothBatteryService : IDisposable
         IEnumerable<NothingDeviceReading> readings)
     {
         var values = readings
-            .Where(value => value.Reading is not null)
-            .ToDictionary(value => value.Id, value => value.Reading!, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(value => value.Id, value => value.Attempt, StringComparer.OrdinalIgnoreCase);
 
-        return devices.Select(device => values.TryGetValue(device.Id, out var reading)
+        return devices.Select(device => values.TryGetValue(device.Id, out var attempt) && attempt.Reading is { } reading
             ? ApplyComponentReading(device, reading, BatteryReadingSource.NothingRfcomm)
-            : device).ToArray();
+            : attempt.Failed && device.MeasuredAt is null ? device with { ReadFailed = true } : device).ToArray();
     }
 
     private IReadOnlyList<BluetoothBatteryDevice> ApplyFastPairBatteryReading(
@@ -735,7 +737,7 @@ internal sealed class BluetoothBatteryService : IDisposable
 
     private sealed record NothingDeviceReading(
         string Id,
-        TwsBatteryReading? Reading);
+        (TwsBatteryReading? Reading, bool Failed) Attempt);
 
     private sealed record GattComponentReading(
         int Percentage,

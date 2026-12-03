@@ -266,7 +266,8 @@ Connection: {4}
 Reading status: {5}
 Last percentage: {6}
 Measured (UTC): {7}
-Source: {8}</value>
+Source: {8}
+Attempt: {9}</value>
   </data>
   <data name="UpdatePrompt" xml:space="preserve">
     <value>Version {0} is available. Open the download page?</value>

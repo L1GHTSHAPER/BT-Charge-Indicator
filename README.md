@@ -36,7 +36,7 @@ Download the latest ready-to-run Windows executable from [GitHub Releases](https
 - configurable low battery threshold and native Windows notifications with snooze;
 - English and Russian interface and notifications, automatic Windows language detection, and a saved language selector;
 - per-device renaming, hiding, tray icon inclusion, and notification settings;
-- device diagnostics showing the battery data source and Bluetooth identifiers;
+- device diagnostics with a local-only copy button, measurement time, source and hardware model when available;
 - optional startup with Windows;
 - optional automatic update checks through GitHub Releases;
 - quick access to Windows Bluetooth settings;
@@ -80,6 +80,10 @@ Connection cards appear in the lower-right screen corner, slide and fade in, and
 ![Connection and disconnection animation preview](docs/connection-animation.gif)
 
 When a connection also reports low battery, the Windows warning waits until the connection cards have closed. Device state, charge, and notification settings are checked again before showing the warning.
+
+The default tray reading is the lowest current charge among connected devices enabled for the tray. Choose a device in **Tray reading** to pin it. If its charge is unavailable, the icon shows a neutral state. After unpairing the selected device, choose a device again.
+
+Freshness starts at receipt of the report. Nothing/CMF readings last 45 seconds, Fast Pair advertisements 2 minutes, AirPods advertisements 10 minutes, and uncached GATT and DualSense HID readings 5 minutes. Windows property, HFP and PnP snapshots have no measurement timestamp. A change within the current connection qualifies for 5 minutes. Repeated snapshots retain their original time. Disconnecting, sleep, Bluetooth off and restarting the app invalidate freshness. The device menu can still show the last known value and diagnostics retain its timestamp. Only current readings can trigger low battery warnings.
 
 ## Build from source
 

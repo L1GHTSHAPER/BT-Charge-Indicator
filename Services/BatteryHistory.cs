@@ -4,7 +4,7 @@ namespace BTChargeIndicator.Services;
 
 internal sealed class BatteryHistory
 {
-    private sealed record Entry(BluetoothBatteryDevice Device, DateTimeOffset SessionStart);
+    private sealed record Entry(BluetoothBatteryDevice Device, DateTimeOffset SessionStart, BluetoothBatteryDevice? Raw = null);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
 
     public static BluetoothBatteryDevice? Select(IEnumerable<BluetoothBatteryDevice> current,
@@ -18,6 +18,11 @@ internal sealed class BatteryHistory
             _entries[key] = new Entry(entry.Device with { IsConnected = false }, at);
     }
 
+    public void Restore(string key, BluetoothBatteryDevice last)
+    {
+        _entries.TryAdd(key, new Entry(last with { IsConnected = false, LastKnownOnly = true }, DateTimeOffset.MinValue));
+    }
+
     public void EndSessions()
     {
         foreach (var (key, entry) in _entries.ToArray())
@@ -28,21 +33,36 @@ internal sealed class BatteryHistory
     {
         _entries.TryGetValue(key, out var previous);
         var continuing = previous?.Device.IsConnected == true && device.IsConnected == true;
-        var start = continuing ? previous!.SessionStart : previous?.SessionStart > scanStart ? previous.SessionStart : scanStart;
+        var start = continuing ? previous!.SessionStart : scanStart;
+        if (previous is not null && previous.SessionStart > start) start = previous.SessionStart;
+        var raw = device;
+        var priorRaw = previous?.Raw;
         var last = previous?.Device;
         var time = device.MeasuredAt;
-        // OS property bags have no sample timestamp. Only a changed value observed
-        // during the same connection provides evidence of an update.
-        if (device.BatteryPercent.HasValue && time is null && continuing &&
-            device.BatterySource == last!.BatterySource && last.BatteryPercent.HasValue)
-            time = device.BatteryPercent != last.BatteryPercent ? scanStart : last.MeasuredAt;
+        // Device property snapshots have no measurement timestamp. A change
+        // observed within one connection provides evidence of a new value.
+        if (!device.ReadFailed && device.BatteryPercent.HasValue && time is null && continuing &&
+            device.BatterySource == priorRaw?.BatterySource && priorRaw.BatteryPercent.HasValue)
+        {
+            if (device.BatteryPercent != priorRaw.BatteryPercent) time = scanStart;
+            else if (last?.BatterySource == device.BatterySource && last.BatteryPercent == device.BatteryPercent)
+                time = last.MeasuredAt;
+        }
 
-        if (!device.BatteryPercent.HasValue && last is not null)
-            device = device with { LastKnownOnly = true, BatteryPercent = last.BatteryPercent, Components = last.Components,
-                BatterySource = last.BatterySource };
-        device = device with { MeasuredAt = time ?? (device.BatteryPercent == last?.BatteryPercent &&
-            device.BatterySource == last?.BatterySource ? last?.MeasuredAt : null) };
-        _entries[key] = new Entry(device, start);
+        var outcome = device.ReadFailed ? ReadingAttempt.Error :
+            !device.BatteryPercent.HasValue ? ReadingAttempt.NoData :
+            time is null || time < start || time == last?.MeasuredAt ? ReadingAttempt.Cached : ReadingAttempt.Success;
+        // Keep charge, components, source and timestamp together. A cached
+        // fallback or failed read must never replace a newer measured sample.
+        if (last?.MeasuredAt is { } measured && (device.ReadFailed || time is null || time < measured) ||
+            last?.BatteryPercent is not null && !device.BatteryPercent.HasValue)
+        {
+            device = device with { LastKnownOnly = true, BatteryPercent = last!.BatteryPercent,
+                Components = last.Components, BatterySource = last.BatterySource };
+            time = last.MeasuredAt;
+        }
+        device = device with { MeasuredAt = time, Attempt = outcome };
+        _entries[key] = new Entry(device, start, raw);
         return device;
     }
 

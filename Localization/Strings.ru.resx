@@ -390,4 +390,7 @@ Windows: {1}
   <data name="LastKnown" xml:space="preserve"><value>Последнее известное</value></data>
   <data name="CopyDiagnostics" xml:space="preserve"><value>Скопировать диагностику</value></data>
   <data name="ClipboardUnavailable" xml:space="preserve"><value>Буфер обмена недоступен</value></data>
+  <data name="SeparateIcons" xml:space="preserve"><value>Отдельные значки устройств</value></data>
+  <data name="ChooseTrayDevices" xml:space="preserve"><value>Выбрать до трёх устройств</value></data>
+  <data name="NoSelectedOnline" xml:space="preserve"><value>Нет подключённых выбранных устройств</value></data>
 </root>

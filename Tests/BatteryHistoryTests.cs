@@ -85,6 +85,13 @@ internal static class BatteryHistoryTests
         Check(old.SelectedTrayDevice is null && old.Language == AppLanguage.Russian && old.LowBatteryThreshold == 15 &&
             old.IconStyle == TrayIconStyle.Gradient && old.Devices["h"] is { CustomName: "Mine", IsHidden: true,
                 IncludeInTrayIcon: false }, "1.8 settings migration");
+        Check(!old.SeparateTrayIcons && old.TrayDeviceKeys.Count == 0, "Existing profiles use one icon");
+        old.SeparateTrayIcons = true;
+        old.TrayDeviceKeys = ["a", "A", "b", "c", "d"];
+        old.Normalize();
+        var savedIcons = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!;
+        Check(savedIcons.SeparateTrayIcons && savedIcons.TrayDeviceKeys.SequenceEqual(new[] { "a", "b", "c" }),
+            "Three distinct selected icons persist");
         old.SelectedTrayDevice = "a";
         Check(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(old))!.SelectedTrayDevice == "a",
             "Selected key survives restart");

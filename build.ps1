@@ -5,14 +5,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Push-Location $PSScriptRoot
+try {
 $localDotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
 $systemDotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 $dotnetPath = $null
 
 foreach ($candidate in @($localDotnet, $systemDotnet)) {
     if ($candidate -and (Test-Path $candidate)) {
-        $installedSdks = & $candidate --list-sdks 2>$null
-        if ($LASTEXITCODE -eq 0 -and $installedSdks -match '^9\.') {
+        $resolvedSdk = & $candidate --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $resolvedSdk -eq (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version) {
             $dotnetPath = $candidate
             break
         }
@@ -20,7 +22,7 @@ foreach ($candidate in @($localDotnet, $systemDotnet)) {
 }
 
 if (-not $dotnetPath) {
-    throw '.NET 9 SDK was not found. Install it from https://dotnet.microsoft.com/download/dotnet/9.0'
+    throw 'Install the .NET 10 SDK pinned in global.json. Install it from https://dotnet.microsoft.com/download/dotnet/10.0'
 }
 
 $arguments = @(
@@ -36,6 +38,7 @@ if ($Portable) {
     $arguments += '--no-self-contained'
 } else {
     $arguments += '--self-contained'
+    $arguments += '-p:IncludeNativeLibrariesForSelfExtract=true'
     $arguments += '-p:EnableCompressionInSingleFile=true'
 }
 
@@ -45,3 +48,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Ready: $(Join-Path $PSScriptRoot 'dist\BTChargeIndicator.exe')"
+} finally {
+    Pop-Location
+}

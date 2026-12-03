@@ -26,10 +26,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly BatteryHistory _history = new();
     private long _sessionBoundary;
     private long _handledBoundary;
-    private BluetoothBatteryDevice? _renderedDevice;
-    private bool _renderedCurrent;
+    private TrayReading _rendered;
     private readonly List<(NotifyIcon Tray, Icon Image)> _extraIcons = [];
-    private (BluetoothBatteryDevice Device, bool Current)[] _extraStates = [];
+    private TrayReading[] _extraStates = [];
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _reconnections =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -125,7 +124,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _handledBoundary = boundary;
                 UpdateTrayIcon();
             }
-            if (!_extraStates.SequenceEqual(ExtraStates()) || _renderedDevice != TrayDevice() || (_renderedDevice is not null && IsCurrent(_renderedDevice) != _renderedCurrent))
+            if (!_extraStates.SequenceEqual(ExtraStates()) || _rendered != ReadingFor(TrayDevice()))
             {
                 UpdateTrayIcon();
                 ReplaceContextMenu();
@@ -780,15 +779,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void UpdateTrayIcon()
     {
-        _renderedDevice = TrayDevice();
-        _renderedCurrent = _renderedDevice is not null && IsCurrent(_renderedDevice);
-        var lowestCharge = _renderedDevice?.BatteryPercent;
-
+        _rendered = ReadingFor(TrayDevice());
         var previousIcon = _currentIcon;
-        _currentIcon = TrayIconRenderer.Create(
-            lowestCharge,
-            _settings.IconStyle,
-            _settings.LowBatteryThreshold, lastKnown: !_renderedCurrent);
+        _currentIcon = TrayIconRenderer.Create(_rendered.Device?.BatteryPercent, _settings.IconStyle,
+            _rendered.Threshold, lastKnown: !_rendered.Current);
         _notifyIcon.Icon = _currentIcon;
         previousIcon?.Dispose();
 
@@ -807,8 +801,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private (BluetoothBatteryDevice Device, bool Current)[] ExtraStates() =>
-        SeparateDevices().Skip(1).Select(d => (d, IsCurrent(d))).ToArray();
+    private TrayReading ReadingFor(BluetoothBatteryDevice? device) => TrayReading.For(device,
+        device is not null && IsCurrent(device), device is null ? null : GetDevicePreferences(device),
+        _settings.LowBatteryThreshold);
+
+    private TrayReading[] ExtraStates() =>
+        SeparateDevices().Skip(1).Select(d => ReadingFor(d)).ToArray();
 
     private void RemoveLastExtra()
     {
@@ -826,9 +824,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         while (_extraIcons.Count > _extraStates.Length) RemoveLastExtra();
         for (var i = 0; i < _extraStates.Length; i++)
         {
-            var (device, current) = _extraStates[i];
+            var (selected, current, threshold) = _extraStates[i];
+            var device = selected!;
             var image = TrayIconRenderer.Create(device.BatteryPercent, _settings.IconStyle,
-                _settings.LowBatteryThreshold, lastKnown: !current);
+                threshold, lastKnown: !current);
             if (i == _extraIcons.Count)
             {
                 var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };

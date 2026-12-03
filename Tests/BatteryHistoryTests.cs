@@ -79,6 +79,17 @@ internal static class BatteryHistoryTests
                     !baseline.IsCurrent("stable", later.AddMinutes(scan)), "Stable undated 62% " + source);
             }
         }
+        var charge45 = a with { BatteryPercent = 45 };
+        var override50 = new DevicePreferences { LowBatteryThreshold = 50 };
+        var lowIcon = TrayReading.For(charge45, true, override50, 20);
+        var inheritedIcon = TrayReading.For(charge45, true, new DevicePreferences(), 20);
+        Check(lowIcon.Threshold == 50 && inheritedIcon.Threshold == 20 && lowIcon != inheritedIcon,
+            "45% uses device threshold and invalidates the rendered icon when it changes");
+        Check(lowIcon != TrayReading.For(charge45 with { Id = "other" }, true, override50, 20),
+            "Device swap at equal charge invalidates the rendered icon");
+        Check(!TrayReading.For(charge45, false, override50, 20).Current &&
+            TrayReading.For(null, false, null, 20).Device is null, "Stale and empty icon states");
+
         var old = JsonSerializer.Deserialize<AppSettings>(
             """{"Language":1,"LowBatteryThreshold":15,"IconStyle":8,"Devices":{"H":{"CustomName":"Mine","IsHidden":true,"IncludeInTrayIcon":false}}}""")!;
         old.Normalize();

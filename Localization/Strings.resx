@@ -388,4 +388,11 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="LanguageEnglish" xml:space="preserve">
     <value>English</value>
   </data>
+  <data name="TraySource" xml:space="preserve"><value>Tray reading</value></data>
+  <data name="TrayMinimum" xml:space="preserve"><value>Lowest current charge</value></data>
+  <data name="ChooseAgain" xml:space="preserve"><value>Selected device missing. Choose a device again.</value></data>
+  <data name="CurrentReading" xml:space="preserve"><value>Current</value></data>
+  <data name="LastKnown" xml:space="preserve"><value>Last known</value></data>
+  <data name="CopyDiagnostics" xml:space="preserve"><value>Copy diagnostics</value></data>
+  <data name="ClipboardUnavailable" xml:space="preserve"><value>Clipboard unavailable</value></data>
 </root>

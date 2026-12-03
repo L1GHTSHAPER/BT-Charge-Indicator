@@ -388,4 +388,11 @@ ID устройства:
   <data name="LanguageEnglish" xml:space="preserve">
     <value>English</value>
   </data>
+  <data name="TraySource" xml:space="preserve"><value>Показание в трее</value></data>
+  <data name="TrayMinimum" xml:space="preserve"><value>Минимальный актуальный заряд</value></data>
+  <data name="ChooseAgain" xml:space="preserve"><value>Устройство отсутствует. Выберите устройство заново.</value></data>
+  <data name="CurrentReading" xml:space="preserve"><value>Актуальное</value></data>
+  <data name="LastKnown" xml:space="preserve"><value>Последнее известное</value></data>
+  <data name="CopyDiagnostics" xml:space="preserve"><value>Скопировать диагностику</value></data>
+  <data name="ClipboardUnavailable" xml:space="preserve"><value>Буфер обмена недоступен</value></data>
 </root>

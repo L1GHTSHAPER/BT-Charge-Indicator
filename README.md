@@ -86,7 +86,7 @@ When a connection also reports low battery, the Windows warning waits until the 
 Requirements:
 
 - Windows 10 or Windows 11;
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+- [.NET 10 SDK (global.json)](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 Create a self-contained single-file build:
 

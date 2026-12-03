@@ -54,6 +54,7 @@ internal sealed class NothingBatteryService
             {
                 lock (_syncRoot)
                 {
+                    reading = reading with { MeasuredAt = DateTimeOffset.UtcNow };
                     _cache[address] = new CachedReading(reading, DateTimeOffset.UtcNow);
                 }
             }

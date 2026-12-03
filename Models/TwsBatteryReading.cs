@@ -5,6 +5,8 @@ internal sealed record TwsBatteryReading(
     int? RightPercent,
     int? CasePercent)
 {
+    public DateTimeOffset? MeasuredAt { get; init; }
+
     public BatteryComponents Components => new(LeftPercent, RightPercent, CasePercent);
 
     public int? LowestPercent

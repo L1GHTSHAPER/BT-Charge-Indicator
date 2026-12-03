@@ -17,6 +17,7 @@ internal sealed class BluetoothDeviceWatcher : IDisposable
     private bool _disposed;
 
     public event Action<BluetoothDeviceChangeKind>? Changed;
+    public event Action<string>? Reconnected;
 
     public void Start()
     {
@@ -56,10 +57,10 @@ internal sealed class BluetoothDeviceWatcher : IDisposable
     }
 
     private void Watcher_Added(DeviceWatcher sender, DeviceInformation device) =>
-        ApplyChange(sender, tracker => tracker.Add(device.Id, device.Properties));
+        ApplyChange(sender, tracker => tracker.Add(device.Id, device.Properties), device.Id);
 
     private void Watcher_Updated(DeviceWatcher sender, DeviceInformationUpdate update) =>
-        ApplyChange(sender, tracker => tracker.Update(update.Id, update.Properties));
+        ApplyChange(sender, tracker => tracker.Update(update.Id, update.Properties), update.Id);
 
     private void Watcher_Removed(DeviceWatcher sender, DeviceInformationUpdate update) =>
         ApplyChange(sender, tracker => tracker.Remove(update.Id));
@@ -68,7 +69,7 @@ internal sealed class BluetoothDeviceWatcher : IDisposable
         ApplyChange(sender, tracker => tracker.CompleteEnumeration());
 
     private void ApplyChange(
-        DeviceWatcher watcher, Func<BluetoothDeviceChangeTracker, BluetoothDeviceChangeKind> update)
+        DeviceWatcher watcher, Func<BluetoothDeviceChangeTracker, BluetoothDeviceChangeKind> update, string? id = null)
     {
         BluetoothDeviceChangeKind change;
         lock (_syncRoot)
@@ -82,6 +83,7 @@ internal sealed class BluetoothDeviceWatcher : IDisposable
 
         if (change != BluetoothDeviceChangeKind.None)
         {
+            if (change == BluetoothDeviceChangeKind.Connected && id is not null) Reconnected?.Invoke(id);
             Changed?.Invoke(change);
         }
     }

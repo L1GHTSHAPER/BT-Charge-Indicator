@@ -8,6 +8,10 @@ internal sealed record BluetoothBatteryDevice(
     string? Address,
     Guid? ContainerId)
 {
+    public DateTimeOffset? MeasuredAt { get; init; }
+    public bool LastKnownOnly { get; init; }
+    public bool ReadFailed { get; init; }
+
     public BatteryReadingSource BatterySource { get; init; }
 
     public BatteryComponents? Components { get; init; }

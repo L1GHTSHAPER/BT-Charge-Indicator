@@ -4,6 +4,8 @@ internal sealed class AppSettings
 {
     public AppLanguage Language { get; set; } = AppLanguage.Auto;
 
+    public string? SelectedTrayDevice { get; set; }
+
     public int RefreshIntervalSeconds { get; set; } = 60;
 
     public int LowBatteryThreshold { get; set; } = 20;

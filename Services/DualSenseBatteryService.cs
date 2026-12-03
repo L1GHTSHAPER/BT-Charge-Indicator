@@ -237,4 +237,7 @@ internal static class DualSenseBatteryService
     }
 }
 
-internal sealed record DualSenseBatteryReading(Guid? ContainerId, int BatteryPercent);
+internal sealed record DualSenseBatteryReading(Guid? ContainerId, int BatteryPercent)
+{
+    public DateTimeOffset MeasuredAt { get; } = DateTimeOffset.UtcNow;
+}

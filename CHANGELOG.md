@@ -2,6 +2,14 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## 1.9.0 - 2026-12-04
+
+- Choose a low-battery warning threshold for each device or let it inherit the global threshold.
+- Show separate tray icons for up to three selected devices while they are connected.
+- Identify a last-known charge by its gray percentage, dashed underline, and “Last known” tooltip.
+- Copy an anonymized device report to the Windows clipboard.
+- Restore paired Bluetooth Classic and BLE scans on systems where Windows rejected optional device properties.
+
 ## 1.8.0 - 2026-10-11
 
 - Added English and Russian translations for tray menus, connection cards, dialogs, diagnostics, and Windows notifications, including snooze and dismiss actions.

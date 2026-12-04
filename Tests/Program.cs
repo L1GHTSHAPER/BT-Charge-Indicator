@@ -2,6 +2,15 @@ using BTChargeIndicator.Services;
 using BTChargeIndicator.Models;
 using Windows.Devices.Bluetooth;
 
+// Exercise the production WinRT queries even on Windows runners without paired devices.
+// ScanAsync alone can return early when the runner has no Bluetooth radio.
+using (var service = new BluetoothBatteryService())
+{
+    await service.FindPairedDevicesAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true), false);
+    await service.FindPairedDevicesAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), true);
+    await service.ScanAsync(refreshGattBattery: true);
+}
+
 BatteryHistoryTests.Run();
 await LocalizationTests.RunAsync();
 

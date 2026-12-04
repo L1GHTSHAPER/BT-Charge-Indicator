@@ -27,9 +27,7 @@ internal sealed class BluetoothBatteryService : IDisposable
         AddressProperty,
         AepContainerIdProperty,
         AepCategoryProperty,
-        BluetoothClassMajorProperty,
-        "System.Devices.Aep.Bluetooth.VendorId",
-        "System.Devices.Aep.Bluetooth.ProductId"
+        BluetoothClassMajorProperty
     ];
 
     private static readonly string[] PnpBatteryProperties =
@@ -176,7 +174,7 @@ internal sealed class BluetoothBatteryService : IDisposable
         }
     }
 
-    private async Task<IReadOnlyList<BluetoothBatteryDevice>> FindPairedDevicesAsync(
+    internal async Task<IReadOnlyList<BluetoothBatteryDevice>> FindPairedDevicesAsync(
         string selector,
         bool useGattFallback,
         bool refreshGattBattery = false)
@@ -506,8 +504,6 @@ internal sealed class BluetoothBatteryService : IDisposable
             ReadGuid(device, AepContainerIdProperty))
         {
             BatterySource = battery.Source,
-            VendorId = ReadUInt16(device, "System.Devices.Aep.Bluetooth.VendorId"),
-            ProductId = ReadUInt16(device, "System.Devices.Aep.Bluetooth.ProductId"),
             Categories = ReadStrings(device, AepCategoryProperty),
             BluetoothClassMajor = ReadUInt16(device, BluetoothClassMajorProperty)
         };

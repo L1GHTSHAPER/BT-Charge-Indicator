@@ -119,7 +119,7 @@ internal sealed class SettingsWindow : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        int S(int value) => LogicalToDeviceUnits(value);
+        int S(int value) => (int)Math.Round(value * _title.Left / 224d);
         var g = e.Graphics;
         using var sidebar = new SolidBrush(_colors.Surface);
         g.FillRectangle(sidebar, 0, 0, S(202), Height);

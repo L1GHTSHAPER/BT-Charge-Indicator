@@ -20,6 +20,16 @@ internal static class FlyoutTests
         var offline = new BluetoothBatteryDevice("off", "DualSense", 1, false, null, null);
         var unknown = new BluetoothBatteryDevice("unknown", "Speaker", 3, null, null, null);
         BluetoothBatteryDevice[] devices = [offline, keyboard, unknown, mouse, buds];
+        var session = TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available, [buds], []);
+        var retained = buds with { IsConnected = null };
+        Check(session.Count == 1 && TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available,
+            [retained], session).SetEquals(session), "Transient unknown connection keeps the gaming session");
+        foreach (var unavailable in new[] { BluetoothAvailability.TurnedOff, BluetoothAvailability.NotFound })
+        {
+            var ended = TrayApplicationContext.GamingSessionKeys(unavailable, [retained], session);
+            var resumed = TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available, [buds], ended);
+            Check(ended.Count == 0 && resumed.Except(ended).Count() == 1, "Radio recovery starts a new gaming session");
+        }
         Check(TrayCharge.Select(devices, true, _ => false) is { Percent:18, Component:"BatteryCase" }, "Lowest case");
         Check(TrayCharge.Select(devices, false, d => d == offline)?.Device == mouse, "Offline priority fallback");
         Check(TrayCharge.Select(devices, false, d => d == buds) is { Percent:76, Component:"RightBud" }, "Pinned earbuds");

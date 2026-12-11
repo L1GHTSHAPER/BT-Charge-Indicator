@@ -676,6 +676,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         if (_isExiting || !IsGamingDeviceConnected(key) || _gamingModeRequested.ContainsKey(key)) return;
         _gamingModes.TryGetValue(key, out var mode);
         var target = requestedMode ?? (mode?.Enabled is not true);
+        var epoch = _gamingModeConnectionEpoch.GetValueOrDefault(key);
         _gamingModeRequested[key] = target;
         UpdateGamingModeMenuItems(key);
         try
@@ -686,7 +687,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 if (_gamingModeOperations.TryGetValue(key, out var operation)) operation.Cancel();
                 await pending;
             }
-            if (!_isExiting && IsGamingDeviceConnected(key))
+            if (!_isExiting && IsGamingDeviceConnected(key) && _gamingModeConnectionEpoch.GetValueOrDefault(key) == epoch)
                 await RunGamingModeAsync(device, target, notify);
         }
         finally
@@ -751,14 +752,22 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         }
     }
 
+    internal static HashSet<string> GamingSessionKeys(BluetoothAvailability availability,
+        IReadOnlyList<BluetoothBatteryDevice> devices, HashSet<string> previous)
+    {
+        // The retained device list has unknown connection flags when the radio is off.
+        // Unlike a transient missing reading, this always ends the previous session.
+        if (availability is BluetoothAvailability.TurnedOff or BluetoothAvailability.NotFound)
+            return new(StringComparer.OrdinalIgnoreCase);
+        if (availability != BluetoothAvailability.Available) return previous;
+        return devices.Where(d => d.IsConnected == true || d.IsConnected is null && previous.Contains(GetDeviceKey(d)))
+            .Select(GetDeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     private void RefreshGamingModesInBackground()
     {
-        if (_isExiting || _availability is not (BluetoothAvailability.Available or BluetoothAvailability.TurnedOff or BluetoothAvailability.NotFound)) return;
-        var connected = _devices.Where(device => device.IsConnected is true)
-            .Select(GetDeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var unknown = _devices.Where(device => device.IsConnected is null)
-            .Select(GetDeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        connected.UnionWith(_gamingModeConnected.Where(unknown.Contains));
+        if (_isExiting) return;
+        var connected = GamingSessionKeys(_availability, _devices, _gamingModeConnected);
         foreach (var key in _gamingModeConnected.Except(connected).ToArray())
         {
             _gamingModeConnectionEpoch[key] = _gamingModeConnectionEpoch.GetValueOrDefault(key) + 1;
@@ -770,6 +779,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         foreach (var key in connected.Except(_gamingModeConnected))
             _gamingModeConnectionEpoch[key] = _gamingModeConnectionEpoch.GetValueOrDefault(key) + 1;
         _gamingModeConnected = connected;
+        if (_availability != BluetoothAvailability.Available) return;
 
         foreach (var device in GetVisibleDevices().Where(device => device.IsConnected is true &&
                      BluetoothBatteryService.CanControlLowLatency(device)))

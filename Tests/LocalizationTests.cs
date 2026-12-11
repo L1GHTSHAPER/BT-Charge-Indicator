@@ -25,6 +25,15 @@ internal static class LocalizationTests
         var oldSettings = JsonSerializer.Deserialize<AppSettings>(
             """{"IconStyle":8,"Devices":{"headset":{"CustomName":"Мои наушники"}}}""")!;
         oldSettings.Normalize();
+        Check(oldSettings.IncludeCaseInTray && oldSettings.SelectedTrayDevice is null &&
+            oldSettings.PanelTheme == PanelTheme.System && !oldSettings.SeparateTrayIcons &&
+            oldSettings.BatterySound && !oldSettings.QuietFullscreen, "Backwards-compatible flyout defaults");
+        oldSettings.SeparateTrayIcons = true;
+        oldSettings.IncludeCaseInTray = false;
+        oldSettings.PanelTheme = PanelTheme.Dark;
+        oldSettings.SelectedTrayDevice = "headset";
+        oldSettings.QuietFullscreen = true;
+        oldSettings.BatterySound = false;
         Check(oldSettings.Language == AppLanguage.Auto && oldSettings.IconStyle == TrayIconStyle.Gradient,
             "Existing settings default to automatic language and retain tray style");
         foreach (var language in Enum.GetValues<AppLanguage>())
@@ -32,6 +41,9 @@ internal static class LocalizationTests
             oldSettings.Language = language;
             var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(oldSettings))!;
             restored.Normalize();
+            Check(restored.SeparateTrayIcons && !restored.IncludeCaseInTray && restored.PanelTheme == PanelTheme.Dark &&
+                  restored.SelectedTrayDevice == "headset" && restored.QuietFullscreen && !restored.BatterySound,
+                  "Panel, tray and alert preferences survive restart");
             Check(restored.Language == language && restored.Devices["HEADSET"].CustomName == "Мои наушники",
                 "Language persists without translating device names");
         }
@@ -63,6 +75,9 @@ internal static class LocalizationTests
                 "Time template is valid in both languages");
             foreach (var snooze in new[] { true, false })
             {
+                var silent = XDocument.Parse(DesktopNotificationService.BuildToastXml(
+                    "Battery", "10%", "Bluetooth", "ms-settings:bluetooth", snooze, silent: true));
+                Check(silent.Descendants("audio").Single().Attribute("silent")?.Value == "true", "Muted warning");
                 var xml = XDocument.Parse(DesktopNotificationService.BuildToastXml(
                     AppText.Get("LowBatteryTitle"), "Мои <наушники> & \"Buds\": 15%", AppText.Get("OpenBluetooth"),
                     "ms-settings:bluetooth?x=1&y=2", snooze));

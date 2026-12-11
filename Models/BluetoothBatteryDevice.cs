@@ -30,7 +30,10 @@ internal sealed record BluetoothBatteryDevice(
 internal sealed record BatteryComponents(
     int? LeftPercent,
     int? RightPercent,
-    int? CasePercent);
+    int? CasePercent,
+    bool? LeftCharging = null,
+    bool? RightCharging = null,
+    bool? CaseCharging = null);
 
 internal enum BatteryReadingSource
 {

@@ -128,7 +128,10 @@ internal sealed class FastPairBatteryService : IDisposable
         }
 
         return new FastPairBatteryReading(
-            new TwsBatteryReading(left, right, chargingCase),
+            new TwsBatteryReading(left, right, chargingCase,
+                left.HasValue ? (payload[batteryHeaderOffset + 1] & 0x80) != 0 : null,
+                right.HasValue ? (payload[batteryHeaderOffset + 2] & 0x80) != 0 : null,
+                chargingCase.HasValue ? (payload[batteryHeaderOffset + 3] & 0x80) != 0 : null),
             type == ShowBatteryType);
     }
 

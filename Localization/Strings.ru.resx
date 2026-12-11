@@ -45,7 +45,7 @@
     <value>Открыть параметры Bluetooth</value>
   </data>
   <data name="LowLatencyMenu" xml:space="preserve">
-    <value>Игровой режим / низкая задержка…</value>
+    <value>Об игровом режиме / низкой задержке…</value>
   </data>
   <data name="LowLatencyTooltip" xml:space="preserve">
     <value>Проверить поддержку Bluetooth LE Audio и открыть параметры Windows</value>
@@ -53,6 +53,28 @@
   <data name="LowBatteryNotifications" xml:space="preserve">
     <value>Уведомлять при низком заряде</value>
   </data>
+  <data name="GamingMode" xml:space="preserve"><value>Игровой режим</value></data>
+  <data name="GamingModeToggle" xml:space="preserve"><value>Низкая задержка</value></data>
+  <data name="GamingModeRefresh" xml:space="preserve"><value>Обновить статус игрового режима</value></data>
+  <data name="GamingModeAuto" xml:space="preserve"><value>Включать игровой режим при подключении</value></data>
+  <data name="GamingModeReading" xml:space="preserve"><value>Чтение / применение режима…</value></data>
+  <data name="GamingModeOn" xml:space="preserve"><value>Игровой режим включён</value></data>
+  <data name="GamingModeOff" xml:space="preserve"><value>Игровой режим выключен</value></data>
+  <data name="GamingModeUnavailable" xml:space="preserve"><value>Режим недоступен</value></data>
+  <data name="GamingModeDisconnected" xml:space="preserve"><value>Подключите наушники для смены режима</value></data>
+  <data name="GamingModeUnavailableHelp" xml:space="preserve"><value>Прошивка может не поддерживать управление режимом, или соединение занято другим приложением для наушников. Попробуйте прочитать режим ещё раз.</value></data>
+  <data name="GamingModeFailed" xml:space="preserve"><value>{0}: наушники не подтвердили выбранный режим. Проверьте подключение, закройте другие приложения для наушников и повторите попытку.</value></data>
+  <data name="GamingModeQuick" xml:space="preserve"><value>{0} — игровой режим: {1}</value></data>
+  <data name="GamingModeInline" xml:space="preserve"><value>Игровой режим: {0}</value></data>
+  <data name="GamingModeShortOn" xml:space="preserve"><value>вкл.</value></data>
+  <data name="GamingModeShortOff" xml:space="preserve"><value>выкл.</value></data>
+  <data name="GamingModeShortUnknown" xml:space="preserve"><value>включить</value></data>
+  <data name="GamingModeShortDisconnected" xml:space="preserve"><value>не подключены</value></data>
+  <data name="GamingModeEnabling" xml:space="preserve"><value>включение…</value></data>
+  <data name="GamingModeDisabling" xml:space="preserve"><value>выключение…</value></data>
+  <data name="GamingModeConfirmed" xml:space="preserve"><value>{0}: наушники подтвердили выбранный режим.</value></data>
+  <data name="GamingModeCachedHelp" xml:space="preserve"><value>Нажмите для переключения. Состояние наушников читается в фоне каждые 30 секунд и проверяется после переключения.</value></data>
+  <data name="GamingModeCheckedAt" xml:space="preserve"><value>Режим проверен: {0:HH:mm:ss}</value></data>
   <data name="DeviceConnections" xml:space="preserve">
     <value>Подключение устройств</value>
   </data>
@@ -324,7 +346,9 @@ Windows: {1}
     <value>Игровой режим / низкая задержка</value>
   </data>
   <data name="LowLatencyHelp" xml:space="preserve">
-    <value>Windows не может принудительно включить игровой режим конкретных наушников: его включает производитель в наушниках или в фирменном приложении.
+    <value>Для совместимых Nothing/CMF и UGREEN Studio Pro (HP206) нажмите переключатель игрового режима на панели устройств. Состояние читается в фоне и проверяется после переключения. В меню наушников также есть переключатель и настройка «Включать игровой режим при подключении».
+
+Общего переключателя Windows для всех наушников нет. Для других моделей используйте управление на самих наушниках или фирменное приложение. Низкая задержка может снизить устойчивость звука при помехах.
 
 Для более низкой задержки в Windows 11 проверьте Bluetooth LE Audio:
 1. Откройте «Bluetooth и устройства» → «Устройства».
@@ -394,4 +418,47 @@ Windows: {1}
   <data name="ChooseTrayDevices" xml:space="preserve"><value>Выбрать до трёх устройств</value></data>
   <data name="NoSelectedOnline" xml:space="preserve"><value>Нет подключённых выбранных устройств</value></data>
   <data name="InheritThreshold" xml:space="preserve"><value>Использовать общий порог</value></data>
+  <data name="Devices" xml:space="preserve"><value>Устройства</value></data>
+  <data name="AppSettings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="General" xml:space="preserve"><value>Общие</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Оформление</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Уведомления</value></data>
+  <data name="PanelTheme" xml:space="preserve"><value>Тема приложения</value></data>
+  <data name="SystemTheme" xml:space="preserve"><value>Системная</value></data>
+  <data name="LightTheme" xml:space="preserve"><value>Светлая</value></data>
+  <data name="DarkTheme" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="IncludeCase" xml:space="preserve"><value>Учитывать кейс в значке трея</value></data>
+  <data name="PreferredDevice" xml:space="preserve"><value>Приоритет в трее</value></data>
+  <data name="Lowest" xml:space="preserve"><value>Минимальный заряд</value></data>
+  <data name="ConnectedCount" xml:space="preserve"><value>Подключено · {0}</value></data>
+  <data name="OfflineCount" xml:space="preserve"><value>Отключены ({0})</value></data>
+  <data name="LeftBud" xml:space="preserve"><value>Левый</value></data>
+  <data name="RightBud" xml:space="preserve"><value>Правый</value></data>
+  <data name="BatteryCase" xml:space="preserve"><value>Кейс</value></data>
+  <data name="LowLabel" xml:space="preserve"><value>Низкий заряд</value></data>
+  <data name="RefreshShort" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Updating" xml:space="preserve"><value>Обновление…</value></data>
+  <data name="NoConnected" xml:space="preserve"><value>Нет подключённых устройств</value></data>
+  <data name="NoIncluded" xml:space="preserve"><value>Нет устройств для значка в трее</value></data>
+  <data name="BatteryLimit" xml:space="preserve"><value>Порог низкого заряда</value></data>
+  <data name="TrayFallback" xml:space="preserve"><value>Если устройство недоступно, в трее будет минимальный заряд.</value></data>
+  <data name="Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="PanelPreview" xml:space="preserve"><value>Предпросмотр панели</value></data>
+  <data name="ConnectionCards" xml:space="preserve"><value>Карточки подключения и отключения</value></data>
+  <data name="QuietFullscreen" xml:space="preserve"><value>Не беспокоить в полноэкранных играх и презентациях</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Звук уведомления о низком заряде</value></data>
+  <data name="History" xml:space="preserve"><value>История</value></data>
+  <data name="Level" xml:space="preserve"><value>Заряд</value></data>
+  <data name="Forecast" xml:space="preserve"><value>Прогноз времени работы</value></data>
+  <data name="EstimatedRuntime" xml:space="preserve"><value>Осталось ≈ {0} ч {1:00} мин</value></data>
+  <data name="EstimatePending" xml:space="preserve"><value>Для прогноза нужно от 15 мин и два снижения заряда суммарно от 3%.</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>За этот период нет измерений</value></data>
+  <data name="HistoryStart" xml:space="preserve"><value>Свежие показания появятся здесь автоматически.</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>Измерения хранятся на этом компьютере 7 дней.</value></data>
+  <data name="Period" xml:space="preserve"><value>Период</value></data>
+  <data name="OneHour" xml:space="preserve"><value>Последний час</value></data>
+  <data name="OneDay" xml:space="preserve"><value>Последние 24 часа</value></data>
+  <data name="OneWeek" xml:space="preserve"><value>Последние 7 дней</value></data>
+  <data name="Charging" xml:space="preserve"><value>Заряжается</value></data>
+  <data name="NotCharging" xml:space="preserve"><value>Не заряжается</value></data>
 </root>

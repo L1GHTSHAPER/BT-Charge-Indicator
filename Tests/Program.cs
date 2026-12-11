@@ -12,7 +12,11 @@ using (var service = new BluetoothBatteryService())
 }
 
 BatteryHistoryTests.Run();
+ChargeLogTests.Run();
 await LocalizationTests.RunAsync();
+NothingLowLatencyTests.Run();
+UgreenLowLatencyTests.Run();
+await TrayMenuTests.RunAsync();
 
 var fastPairShow = FastPairBatteryService.ParseServiceData(
     [0x2C, 0xFE, 0x00, 0xAA, 0xBB, 0x33, 0x57, 0x41, 0x7F]);
@@ -205,7 +209,8 @@ if (deviceArgument >= 0 && deviceArgument + 1 < args.Length)
     }
 }
 
-if (args.Contains("--scan", StringComparer.OrdinalIgnoreCase))
+if (args.Contains("--scan", StringComparer.OrdinalIgnoreCase) || args.Contains("--gaming-mode", StringComparer.OrdinalIgnoreCase) ||
+    args.Contains("--verify-gaming-mode", StringComparer.OrdinalIgnoreCase))
 {
     using var scanner = new BluetoothBatteryService();
     var result = await scanner.ScanAsync();
@@ -215,6 +220,31 @@ if (args.Contains("--scan", StringComparer.OrdinalIgnoreCase))
         Console.WriteLine(
             $"  {device.Name}: {device.BatteryPercent}%; connected={device.IsConnected}; " +
             $"source={device.BatterySource}; components={device.Components}");
+    }
+    if (args.Contains("--gaming-mode", StringComparer.OrdinalIgnoreCase) || args.Contains("--verify-gaming-mode", StringComparer.OrdinalIgnoreCase))
+    {
+        foreach (var device in result.Devices.Where(device => device.IsConnected is true &&
+                     BluetoothBatteryService.CanControlLowLatency(device)))
+        {
+            var mode = await scanner.GetLowLatencyModeAsync(device, trace: Console.WriteLine);
+            Console.WriteLine($"{device.Name}: gaming mode={mode.Enabled}; verified={mode.Verified}");
+            if (args.Contains("--verify-gaming-mode", StringComparer.OrdinalIgnoreCase))
+            {
+                Assert(mode.Verified && mode.Enabled.HasValue, "Original live headphone mode is known before changing");
+                try
+                {
+                    var switched = await scanner.GetLowLatencyModeAsync(device, !mode.Enabled!.Value, trace: Console.WriteLine);
+                    Assert(switched.Verified && switched.Enabled == !mode.Enabled.Value, "Live mode change verified");
+                    Console.WriteLine($"Live switch confirmed: gaming mode={switched.Enabled}");
+                }
+                finally
+                {
+                    var restored = await scanner.GetLowLatencyModeAsync(device, mode.Enabled, trace: Console.WriteLine);
+                    Assert(restored.Verified && restored.Enabled == mode.Enabled, "Original live mode restored");
+                    Console.WriteLine($"Original live mode restored: gaming mode={restored.Enabled}");
+                }
+            }
+        }
     }
 }
 

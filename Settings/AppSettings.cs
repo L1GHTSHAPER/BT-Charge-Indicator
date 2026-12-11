@@ -23,6 +23,12 @@ internal sealed class AppSettings
 
     public TrayIconStyle IconStyle { get; set; } = TrayIconStyle.Percentage;
 
+    public bool IncludeCaseInTray { get; set; } = true;
+    public bool QuietFullscreen { get; set; }
+    public bool BatterySound { get; set; } = true;
+
+    public PanelTheme PanelTheme { get; set; }
+
     public bool CheckForUpdatesAutomatically { get; set; } = true;
 
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
@@ -34,6 +40,7 @@ internal sealed class AppSettings
         TrayDeviceKeys = (TrayDeviceKeys ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.Auto;
+        PanelTheme = Enum.IsDefined(PanelTheme) ? PanelTheme : PanelTheme.System;
         RefreshIntervalSeconds = RefreshIntervalSeconds is 30 or 60 or 300
             ? RefreshIntervalSeconds
             : 60;
@@ -47,6 +54,8 @@ internal sealed class AppSettings
             StringComparer.OrdinalIgnoreCase);
     }
 }
+
+internal enum PanelTheme { System, Light, Dark }
 
 internal enum AppLanguage
 {
@@ -67,6 +76,8 @@ internal sealed class DevicePreferences
         current && LowBatteryNotifications && percent <= EffectiveThreshold(global);
 
     public SavedBatteryReading? LastReading { get; set; }
+    // Opt-in per device; existing settings keep the firmware's default mode.
+    public bool EnableGamingModeOnConnect { get; set; }
 
     public string? LastKnownName { get; set; }
 

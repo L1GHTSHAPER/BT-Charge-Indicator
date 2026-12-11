@@ -1,0 +1,309 @@
+using BTChargeIndicator.Localization;
+using BTChargeIndicator.Models;
+using BTChargeIndicator.Services;
+using BTChargeIndicator.Settings;
+
+namespace BTChargeIndicator.UI;
+
+internal sealed partial class TrayApplicationContext
+{
+    private void ShowSettings() => OpenSettings(null);
+    private void ShowHistory() => OpenSettings(4);
+
+    private void OpenSettings(int? page)
+    {
+        if (_preferences is { IsDisposed: false } existing)
+        {
+            if (page.HasValue) existing.SelectPage(page.Value);
+            existing.Activate();
+            return;
+        }
+        var form = _preferences = new SettingsWindow(() => _settings.PanelTheme);
+        AddGeneralPage(form, () => form.BeginInvoke(() =>
+        {
+            if (_isExiting || form.IsDisposed) return;
+            var location = form.Location;
+            form.Close();
+            ShowSettings();
+            _preferences!.Location = location;
+        }));
+        AddAppearancePage(form);
+        AddDevicePage(form);
+        AddNotificationPage(form);
+        AddHistoryPage(form);
+        form.Finish(page ?? 0);
+        form.Show();
+    }
+
+    private static SwitchRow Option(Control parent, string key, bool value, Action<bool> change)
+    {
+        var box = new SwitchRow { Text = AppText.Get(key), Checked = value };
+        box.Click += (_, _) => change(box.Checked);
+        parent.Controls.Add(box);
+        return box;
+    }
+
+    private static ChoiceRow Choice(Control parent, string key, string[] choices, int index, Action<int>? change = null)
+    {
+        var row = new ChoiceRow { Text = AppText.Get(key) };
+        row.Items.AddRange(choices);
+        row.SelectedIndex = index;
+        if (change is not null)
+            row.SelectionChangeCommitted += (_, _) => { if (row.SelectedIndex >= 0) change(row.SelectedIndex); };
+        parent.Controls.Add(row);
+        return row;
+    }
+
+    private static void Command(Control parent, string key, Action run)
+    {
+        var button = new SurfaceButton { Text = AppText.Get(key) };
+        if (parent is FlowLayoutPanel { FlowDirection: FlowDirection.LeftToRight }) button.Width = 240;
+        button.Click += (_, _) => run();
+        parent.Controls.Add(button);
+    }
+
+    private void AddHistoryPage(SettingsWindow window)
+    {
+        var page = window.AddPage("History", "\uE9D2");
+        var device = Choice(page, "DeviceName", [], -1);
+        var ranges = new[] { TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7) };
+        var period = Choice(page, "Period", [AppText.Get("OneHour"), AppText.Get("OneDay"), AppText.Get("OneWeek")], 1);
+        var chart = new HistoryChart();
+        page.Controls.Add(chart);
+        string[] keys = [];
+        void Plot()
+        {
+            var key = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
+            var live = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
+            chart.SetData(key is null ? [] : _log.Samples(key), DateTimeOffset.UtcNow,
+                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live));
+        }
+        void RefreshHistory()
+        {
+            if (device.DroppedDown || period.DroppedDown) return;
+            var previous = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
+            keys = GetVisibleDevices().Select(GetDeviceKey).Concat(_log.Keys.Where(key =>
+                    _settings.Devices.TryGetValue(key, out var pref) && !pref.IsHidden))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            device.Items.Clear();
+            foreach (var key in keys)
+            {
+                var pref = _settings.Devices[key];
+                device.Items.Add(pref.CustomName ?? pref.LastKnownName ?? AppText.Get("UnknownDevice"));
+            }
+            device.SelectedIndex = keys.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(keys,previous));
+            device.Enabled = keys.Length > 0;
+            Plot();
+        }
+        void UpdateIfVisible() { if (page.Visible) RefreshHistory(); }
+        device.SelectionChangeCommitted += (_, _) => Plot();
+        period.SelectionChangeCommitted += (_, _) => Plot();
+        page.VisibleChanged += (_, _) => UpdateIfVisible();
+        _devicesChanged += UpdateIfVisible;
+        page.Disposed += (_, _) => _devicesChanged -= UpdateIfVisible;
+        RefreshHistory();
+    }
+
+    private void AddGeneralPage(SettingsWindow tabs, Action relocalize)
+    {
+        var page = tabs.AddPage("General", "\uE713");
+        Choice(page, "Language", [AppText.Get("LanguageAuto"), AppText.Get("LanguageRussian"), AppText.Get("LanguageEnglish")],
+            (int)_settings.Language, index =>
+            {
+                _settings.Language = (AppLanguage)index;
+                AppText.Apply(_settings.Language);
+                _flyout?.Dispose();
+                _flyout = null;
+                SaveDeviceSettings();
+                _connectionNotifications.RefreshLanguage();
+                relocalize();
+            });
+        int[] intervals = [30, 60, 300];
+        Choice(page, "RefreshInterval", [AppText.Get("Seconds30"), AppText.Get("Minute1"), AppText.Get("Minutes5")],
+            Array.IndexOf(intervals, _settings.RefreshIntervalSeconds), index =>
+            {
+                _settings.RefreshIntervalSeconds = intervals[index];
+                _refreshTimer.Interval = intervals[index] * 1000;
+                _settingsStore.Save(_settings);
+            });
+        var startup = Option(page, "StartWithWindows", AutoStartManager.IsEnabled, enabled =>
+        {
+            try { AutoStartManager.SetEnabled(enabled); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(tabs.FindForm(), AppText.Format("AutoStartError", ex.Message),
+                    "BT Charge Indicator", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        });
+        startup.Click += (_, _) => startup.Checked = AutoStartManager.IsEnabled;
+        Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
+        {
+            _settings.CheckForUpdatesAutomatically = enabled;
+            _settingsStore.Save(_settings);
+        });
+        Command(page, "LowLatencyMenu", ShowLowLatencyModeHelp);
+        Command(page, "BluetoothSettings", OpenBluetoothSettings);
+    }
+
+    private void AddAppearancePage(SettingsWindow tabs)
+    {
+        var page = tabs.AddPage("Appearance", "\uE771");
+        Choice(page, "PanelTheme", [AppText.Get("SystemTheme"), AppText.Get("LightTheme"), AppText.Get("DarkTheme")],
+            (int)_settings.PanelTheme, index =>
+            {
+                _settings.PanelTheme = (PanelTheme)index;
+                tabs.ApplyTheme();
+                SaveDeviceSettings(false);
+            });
+        var styles = Enum.GetValues<TrayIconStyle>();
+        var preview = new PictureBox { Size = new Size(488, 46) };
+        preview.Paint += (_, e) =>
+        {
+            int size = preview.Height * 3 / 4;
+            int i = 0;
+            foreach (int? level in new int?[] { 100, 73, 35, 15, null })
+            {
+                using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold);
+                e.Graphics.DrawImage(bitmap, i++ * preview.Width/5, 0, size, size);
+            }
+        };
+        Choice(page, "TrayIconStyle", styles.Select(style => AppText.Get("Style" + style)).ToArray(),
+            Array.IndexOf(styles, _settings.IconStyle), index =>
+            {
+                _settings.IconStyle = styles[index];
+                SaveDeviceSettings();
+                preview.Invalidate();
+            });
+        preview.VisibleChanged += (_, _) => preview.Invalidate();
+        page.Controls.Add(preview);
+        Option(page, "IncludeCase", _settings.IncludeCaseInTray, enabled =>
+        {
+            _settings.IncludeCaseInTray = enabled;
+            SaveDeviceSettings();
+        });
+        Option(page, "SeparateIcons", _settings.SeparateTrayIcons, enabled =>
+        {
+            _settings.SeparateTrayIcons = enabled;
+            SaveDeviceSettings();
+        });
+        Command(page, "PanelPreview", () => ShowPanel(Cursor.Position));
+    }
+
+    private void AddDevicePage(SettingsWindow tabs)
+    {
+        var page = tabs.AddPage("Devices", "\uE702");
+        string[] keys = [];
+        BluetoothBatteryDevice[] devices = [];
+        BluetoothBatteryDevice? selection = null;
+        var pinned = Choice(page, "PreferredDevice", [], -1, index =>
+        {
+            _settings.TraySelectionMissing = false;
+            _settings.SelectedTrayDevice = index > 0 ? keys[index-1] : null;
+            SaveDeviceSettings();
+        });
+        page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(488, 0) });
+        var selected = Choice(page, "DeviceName", [], -1);
+        var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
+        var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
+        var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>
+        {
+            if (!value && selection is not null) _lowBatteryNotifications.Remove(selection.Id);
+            Edit(p => p.LowBatteryNotifications = value);
+        });
+        var actions = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        page.Controls.Add(actions);
+        Command(actions, "Rename", () =>
+        {
+            if (selection is null) return;
+            RenameDevice(selection);
+            Reload();
+        });
+        Command(actions, "DeviceDiagnosticsMenu", () => { if (selection is not null) _ = ShowDeviceDiagnosticsAsync(selection); });
+
+        void Edit(Action<DevicePreferences> change)
+        {
+            if (selection is null) return;
+            change(GetDevicePreferences(selection));
+            SaveDeviceSettings();
+            ReloadPinned();
+        }
+        void SelectDevice(int index)
+        {
+            selection = index >= 0 ? devices[index] : null;
+            var pref = selection is null ? null : GetDevicePreferences(selection);
+            visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
+            visible.Checked = pref?.IsHidden == false;
+            tray.Checked = pref?.IncludeInTrayIcon == true;
+            notify.Checked = pref?.LowBatteryNotifications == true;
+        }
+        void Reload()
+        {
+            var id = selection?.Id;
+            devices = _devices.OrderBy(GetDisplayName).ToArray();
+            selected.Items.Clear();
+            selected.Items.AddRange(devices.Select(GetDisplayName).ToArray());
+            selected.Enabled = devices.Length > 0;
+            selected.SelectedIndex = devices.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(devices, d => d.Id == id));
+            SelectDevice(selected.SelectedIndex);
+            ReloadPinned();
+        }
+        void ReloadPinned()
+        {
+            var eligible = devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon).ToArray();
+            keys = eligible.Select(GetDeviceKey).ToArray();
+            pinned.Items.Clear();
+            pinned.Items.Add(AppText.Get("Lowest"));
+            pinned.Items.AddRange(eligible.Select(GetDisplayName).ToArray());
+            pinned.SelectedIndex = 1 + Array.FindIndex(keys, k => string.Equals(k, _settings.SelectedTrayDevice, StringComparison.OrdinalIgnoreCase));
+        }
+        selected.SelectionChangeCommitted += (_, _) => SelectDevice(selected.SelectedIndex);
+        page.VisibleChanged += (_, _) => { if (page.Visible) Reload(); };
+        void UpdateDevices()
+        {
+            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown) Reload();
+        }
+        _devicesChanged += UpdateDevices;
+        page.Disposed += (_, _) => _devicesChanged -= UpdateDevices;
+        _preferences!.Activated += (_, _) => UpdateDevices();
+        Reload();
+    }
+
+    private void AddNotificationPage(SettingsWindow tabs)
+    {
+        var page = tabs.AddPage("Notifications", "\uEA8F");
+        var limits = new[] { 10,15,20,25,30,40,50,_settings.LowBatteryThreshold }.Distinct().Order().ToArray();
+        Choice(page, "BatteryLimit", limits.Select(n => $"{n}%").ToArray(),
+            Array.IndexOf(limits, _settings.LowBatteryThreshold), index =>
+            {
+                _settings.LowBatteryThreshold = limits[index];
+                _lowBatteryNotifications.Clear();
+                SaveDeviceSettings();
+            });
+        Option(page, "LowBatteryNotifications", _settings.LowBatteryNotifications, enabled =>
+        {
+            _settings.LowBatteryNotifications = enabled;
+            if (!enabled) _lowBatteryNotifications.Clear();
+            _settingsStore.Save(_settings);
+        });
+        Option(page, "BatterySound", _settings.BatterySound, enabled =>
+        {
+            _settings.BatterySound = enabled;
+            _settingsStore.Save(_settings);
+        });
+        Option(page, "QuietFullscreen", _settings.QuietFullscreen, enabled =>
+        {
+            _settings.QuietFullscreen = enabled;
+            _settingsStore.Save(_settings);
+        });
+        Option(page, "ConnectionCards", _settings.ConnectionNotifications, enabled =>
+        {
+            _settings.ConnectionNotifications = enabled;
+            if (!enabled) _connectionNotifications.Clear();
+            _settingsStore.Save(_settings);
+        });
+        var examples = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        page.Controls.Add(examples);
+        Command(examples, "PreviewConnection", () => ShowConnectionPreview(true));
+        Command(examples, "PreviewDisconnection", () => ShowConnectionPreview(false));
+    }
+}

@@ -1,6 +1,9 @@
+using BTChargeIndicator.Models;
+
 namespace BTChargeIndicator.UI;
 
-internal sealed record ConnectionNotification(string Key, string DeviceName, bool IsConnected, int? BatteryPercent);
+internal sealed record ConnectionNotification(string Key, string DeviceName, bool IsConnected, int? BatteryPercent,
+    string? Glyph = null, BatteryComponents? Components = null);
 
 // Owned and used exclusively by the tray's UI thread.
 internal sealed class ConnectionNotificationPresenter : IDisposable

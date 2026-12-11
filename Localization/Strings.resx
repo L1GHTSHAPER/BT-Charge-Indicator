@@ -423,7 +423,7 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="General" xml:space="preserve"><value>General</value></data>
   <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
-  <data name="PanelTheme" xml:space="preserve"><value>Panel theme</value></data>
+  <data name="PanelTheme" xml:space="preserve"><value>App theme</value></data>
   <data name="SystemTheme" xml:space="preserve"><value>System</value></data>
   <data name="LightTheme" xml:space="preserve"><value>Light</value></data>
   <data name="DarkTheme" xml:space="preserve"><value>Dark</value></data>
@@ -447,4 +447,18 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ConnectionCards" xml:space="preserve"><value>Connection and disconnection cards</value></data>
   <data name="QuietFullscreen" xml:space="preserve"><value>Mute alerts during fullscreen games and presentations</value></data>
   <data name="BatterySound" xml:space="preserve"><value>Low battery notification sound</value></data>
+  <data name="History" xml:space="preserve"><value>History</value></data>
+  <data name="Level" xml:space="preserve"><value>Battery</value></data>
+  <data name="Forecast" xml:space="preserve"><value>Estimated time remaining</value></data>
+  <data name="EstimatedRuntime" xml:space="preserve"><value>≈ {0} h {1:00} min left</value></data>
+  <data name="EstimatePending" xml:space="preserve"><value>Estimate available after 15+ min and two drops totaling at least 3%.</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>No measurements for this period</value></data>
+  <data name="HistoryStart" xml:space="preserve"><value>New battery readings will appear here automatically.</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>Measurements are stored locally for 7 days.</value></data>
+  <data name="Period" xml:space="preserve"><value>Period</value></data>
+  <data name="OneHour" xml:space="preserve"><value>Last hour</value></data>
+  <data name="OneDay" xml:space="preserve"><value>Last 24 hours</value></data>
+  <data name="OneWeek" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="Charging" xml:space="preserve"><value>Charging</value></data>
+  <data name="NotCharging" xml:space="preserve"><value>Not charging</value></data>
 </root>

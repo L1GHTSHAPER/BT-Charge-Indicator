@@ -35,7 +35,8 @@ internal static class FlyoutTests
         static PanelDevice Row(BluetoothBatteryDevice d) => new(d, d.Name, d.Id == "buds", true, null);
         var language = AppText.Culture;
         AppText.Apply(AppLanguage.Russian);
-        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}) { Opacity = 0 };
+        var openedHistory = false;
+        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
         var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
             AppText.Get("NoConnected"), AppText.Format("UpdatedAt", DateTime.Today.AddMinutes(872)), false, 20, PanelTheme.Dark);
         panel.Present(state, Point.Empty);
@@ -53,6 +54,12 @@ internal static class FlyoutTests
         Check(list.Controls.Count == 7, "Offline devices expanded");
         panel.UpdateState(state with { Devices = [Row(buds) with { LastKnown = true }] });
         Check(list.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Cached panel reading is labeled");
+        var charging = Row(buds with { Components = new(82, 76, 18, true, false, true) });
+        panel.UpdateState(state with { Devices = [charging] });
+        Check(list.Controls[0].AccessibleName!.Contains(AppText.Get("Charging")) &&
+              list.Controls[0].AccessibleName!.Contains(AppText.Get("NotCharging")), "Component charging states");
+        panel.UpdateState(state with { Devices = [charging with { LastKnown = true }] });
+        Check(!list.Controls[0].AccessibleName!.Contains(AppText.Get("Charging")), "No cached charging flags");
         var many = Enumerable.Range(0,30).Select(i => Row(mouse with { Id=i.ToString(), Name=new string('X',120) })).ToList();
         many.Add(Row(unknown));
         many.Add(Row(buds with { Components = new(22, 5, null) }));
@@ -60,7 +67,46 @@ internal static class FlyoutTests
         Check(list.Controls.Count == 33 && list.VerticalScroll.Visible, "Long lists scroll without truncation");
         panel.UpdateState(state with { Devices = [], Refreshing = true });
         Check(list.Controls.Count == 2 && !list.VerticalScroll.Visible, "Empty state fits with action");
-        panel.Hide();
+        var until = Environment.TickCount64 + 1500;
+        while (panel.Opacity < 1 && Environment.TickCount64 < until)
+        {
+            Application.DoEvents();
+            Thread.Sleep(5);
+        }
+        Check(panel.Opacity == 1, "Opening animation completes");
+        panel.Controls.OfType<Button>().Single(b => b.AccessibleName == AppText.Get("History")).PerformClick();
+        Check(openedHistory && !panel.Visible, "History shortcut");
+        using var menu = new ContextMenuStrip { Opacity = 0, DropShadowEnabled = false };
+        var sub = new ToolStripMenuItem("Devices");
+        sub.DropDownItems.Add(new ToolStripMenuItem("Device") { Checked = true });
+        menu.Items.Add(sub);
+        foreach (var theme in new[] { PanelTheme.Dark, PanelTheme.Light })
+        {
+            var colors = AppTheme.Resolve(theme);
+            colors.ApplyMenu(menu);
+            menu.Show(Point.Empty);
+            using var bitmap = new Bitmap(menu.Width,menu.Height);
+            menu.DrawToBitmap(bitmap,menu.ClientRectangle);
+            Check(SystemInformation.HighContrast || menu.BackColor == colors.Surface &&
+                sub.DropDown.BackColor == colors.Surface && sub.ForeColor == colors.Text, "Nested menu theme");
+            menu.Close();
+        }
+        using var window = new SettingsWindow(() => PanelTheme.Dark) { Opacity = 0 };
+        var general = window.AddPage("General", "\uE713");
+        general.Controls.Add(new SwitchRow { Text = "Switch", Checked = true });
+        var history = window.AddPage("History", "\uE9D2");
+        var chart = new HistoryChart();
+        history.Controls.Add(chart);
+        window.Finish(0);
+        window.Show();
+        window.SelectPage(1);
+        var now = DateTimeOffset.UtcNow;
+        chart.SetData([new(now.AddMinutes(-5), 89, BatteryReadingSource.BluetoothGatt, null, true),
+            new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromHours(1), null);
+        using var screen = new Bitmap(window.Width,window.Height);
+        window.DrawToBitmap(screen,new Rectangle(Point.Empty,screen.Size));
+        Check(history.Visible && !general.Visible && chart.AccessibleName!.Contains("81%"), "Settings history and chart");
+        window.Close();
         AppText.Apply(language.Name == "ru" ? AppLanguage.Russian : AppLanguage.English);
         Console.WriteLine("Flyout and tray selection tests passed.");
     }

@@ -2,12 +2,12 @@ using System.Drawing.Drawing2D;
 using BTChargeIndicator.Localization;
 using BTChargeIndicator.Models;
 using BTChargeIndicator.Settings;
-using Microsoft.Win32;
+using System.Diagnostics;
 
 namespace BTChargeIndicator.UI;
 
 internal sealed record PanelDevice(BluetoothBatteryDevice Device, string Name, bool CanToggle,
-    bool? Gaming, bool? Requested, int? Threshold = null, bool LastKnown = false);
+    bool? Gaming, bool? Requested, int? Threshold = null, bool LastKnown = false, string? Estimate = null);
 internal sealed record PanelState(IReadOnlyList<PanelDevice> Devices, string EmptyText,
     string Status, bool Refreshing, int Threshold, PanelTheme Theme);
 
@@ -17,7 +17,11 @@ internal sealed class BatteryFlyout : Form
     private readonly ToolTip _tips = new();
     private readonly Action<BluetoothBatteryDevice> _toggle;
     private readonly Action _bluetooth;
-    private readonly Tile _header, _options, _footer, _refresh;
+    private readonly Tile _header, _options, _footer, _refresh, _history;
+    private readonly System.Windows.Forms.Timer _motion = new() { Interval = 15 };
+    private readonly Stopwatch _clock = new();
+    private Point _destination;
+    private int _offset;
     private PanelState _state = null!;
     private bool _expanded;
     private Point _anchor;
@@ -32,7 +36,7 @@ internal sealed class BatteryFlyout : Form
     private int Px(int value) => (int)Math.Round(value * DeviceDpi / 96.0);
     private static string T(string key) => AppText.Get(key);
 
-    public BatteryFlyout(Action settings, Action refresh, Action bluetooth, Action<BluetoothBatteryDevice> toggle)
+    public BatteryFlyout(Action settings, Action refresh, Action bluetooth, Action<BluetoothBatteryDevice> toggle, Action? history = null)
     {
         _toggle = toggle;
         _bluetooth = bluetooth;
@@ -46,6 +50,18 @@ internal sealed class BatteryFlyout : Form
         _header = AddTile(this, "", DrawHeader);
         _options = AddTile(this, T("AppSettings"), (g,w,h) => Glyph(g, "\uE713", 0, 0, w, h, Ink),
             () => { Hide(); settings(); });
+        _history = AddTile(this, T("History"), (g,w,h) => Glyph(g, "\uE9D2", 0, 0, w, h, Accent),
+            () => { Hide(); history?.Invoke(); });
+        _tips.SetToolTip(_history, T("History"));
+        _motion.Tick += (_, _) =>
+        {
+            var progress = Math.Min(1, _clock.Elapsed.TotalMilliseconds / 175);
+            var eased = 1 - Math.Pow(1 - progress, 3);
+            Location = _destination with { Y = _destination.Y + (int)Math.Round(_offset * (1 - eased)) };
+            Opacity = eased;
+            if (progress >= 1) _motion.Stop();
+        };
+        VisibleChanged += (_, _) => { if (!Visible) _motion.Stop(); };
         _options.TabIndex = 0;
         _tips.SetToolTip(_options, T("AppSettings"));
         Controls.Add(_list);
@@ -67,6 +83,15 @@ internal sealed class BatteryFlyout : Form
         Location = anchor;
         _ = Handle;
         UpdateState(state, true);
+        if (ConnectionToastForm.ClientAnimationsEnabled() && !SystemInformation.HighContrast)
+        {
+            _offset = Px(12) * (anchor.Y > _destination.Y ? 1 : -1);
+            Opacity = 0;
+            Location = _destination with { Y = _destination.Y + _offset };
+            _clock.Restart();
+            _motion.Start();
+        }
+        else Opacity = 1;
         Show();
         Activate();
     }
@@ -90,9 +115,7 @@ internal sealed class BatteryFlyout : Form
 
         _layoutWidth = width;
         _layoutDpi = DeviceDpi;
-        _dark = state.Theme == PanelTheme.Dark || state.Theme == PanelTheme.System &&
-            Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                "AppsUseLightTheme", 1) is 0;
+        _dark = AppTheme.Resolve(state.Theme).Dark;
         BackColor = _dark ? Color.FromArgb(25, 25, 31) : Color.FromArgb(245, 245, 250);
         var scroll = -_list.AutoScrollPosition.Y;
         var focus = _list.Controls.Cast<Control>().FirstOrDefault(c => c.Focused)?.Name;
@@ -112,12 +135,16 @@ internal sealed class BatteryFlyout : Form
             var parts = device.Device.Components;
             var summary = offline ? T("NotConnected") : parts is null ? Percent(device.Device.BatteryPercent) :
                 $"{T("LeftBud")} {Percent(parts.LeftPercent)}, {T("RightBud")} {Percent(parts.RightPercent)}, {T("BatteryCase")} {Percent(parts.CasePercent)}";
+            if (parts is not null && ShowCharging(device))
+                summary += $", {T("LeftBud")} {ChargingText(parts.LeftCharging)}, {T("RightBud")} {ChargingText(parts.RightCharging)}, {T("BatteryCase")} {ChargingText(parts.CaseCharging)}";
+            if (device.Estimate is not null) summary += ", " + device.Estimate;
             if (!offline && device.LastKnown) summary += ", " + T("LastKnown");
             if (device.Device.IsConnected is null) summary += ", " + T("ConnectionUnknown");
             var tile = AddTile(_list, device.Name + ", " + summary,
                 (g,w,h) => DrawDevice(g, w, h, device));
             _tips.SetToolTip(tile, tile.AccessibleName);
-            Row(tile, (offline ? 40 : parts is null ? 59 : 116) + (device.Device.IsConnected is null || !offline && device.LastKnown ? 21 : 0));
+            Row(tile, (offline ? 40 : parts is null ? 59 : ShowCharging(device) ? 138 : 116)
+                + (device.Estimate is null ? 0 : 23) + (device.Device.IsConnected is null || !offline && device.LastKnown ? 21 : 0));
             if (device.CanToggle)
             {
                 var game = AddTile(_list, AppText.Format("GamingModeInline", GameState(device)),
@@ -153,15 +180,17 @@ internal sealed class BatteryFlyout : Form
         int listHeight = Math.Min(Px(y), Math.Max(Px(60), Math.Min(Px(470), area.Height - Px(142))));
         int height = listHeight + Px(120);
         ClientSize = new Size(width, height);
-        _header.SetBounds(Px(10), Px(3), width-Px(72), Px(64));
+        _header.SetBounds(Px(10), Px(3), width-Px(115), Px(64));
+        _history.SetBounds(width-Px(100), Px(12), Px(44), Px(44));
         _options.SetBounds(width-Px(56), Px(12), Px(44), Px(44));
         _list.SetBounds(Px(10), Px(69), width-Px(20), listHeight);
         var rowWidth = _list.Width - (Px(y) > listHeight ? SystemInformation.VerticalScrollBarWidth : 0);
         foreach (Control c in _list.Controls) c.Width = rowWidth;
         _footer.SetBounds(Px(10), height-Px(48), width-Px(135), Px(44));
         _refresh.SetBounds(width-Px(119), height-Px(48), Px(108), Px(44));
-        Location = new Point(Math.Clamp(_anchor.X - width / 2, area.Left+Px(8), area.Right-width-Px(8)),
+        _destination = new Point(Math.Clamp(_anchor.X - width / 2, area.Left+Px(8), area.Right-width-Px(8)),
             _anchor.Y < area.Top + area.Height / 2 ? area.Top+Px(8) : area.Bottom-height-Px(8));
+        Location = _destination;
         using var path = ConnectionToastRenderer.RoundedRectangle(new RectangleF(0,0,width,height), Px(17));
         var old = Region;
         Region = new Region(path);
@@ -184,6 +213,15 @@ internal sealed class BatteryFlyout : Form
         Label(g, CountText(), 55, 34, w-56, 20, 12, Secondary);
     }
 
+    private static bool ShowCharging(PanelDevice item) =>
+        !item.LastKnown && item.Device.IsConnected == true && item.Device.Components is { } parts &&
+        (parts.LeftCharging.HasValue || parts.RightCharging.HasValue || parts.CaseCharging.HasValue);
+
+    private static string ChargingText(bool? charging) => charging switch
+    {
+        true => T("Charging"), false => T("NotCharging"), _ => "—"
+    };
+
     private void DrawDevice(Graphics g, int w, int h, PanelDevice item)
     {
         var device = item.Device;
@@ -194,6 +232,8 @@ internal sealed class BatteryFlyout : Form
         if (parts is not null || item.CanToggle)
             Fill(g, Sheet, 0, 0, w, h + (item.CanToggle ? 14 : 0), 13);
         if (top > 0) Label(g, T(device.IsConnected is null ? "ConnectionUnknown" : "LastKnown"), 13, 4, w-26, 20, 12, Secondary);
+        if (item.Estimate is { } estimate)
+            Label(g, estimate, parts is null ? 46 : 14, h-26, w-58, 20, 12, Accent, true);
         Glyph(g, DeviceGlyph(device), 10, top, 28, 40, offline ? Secondary : Ink);
         if (parts is null)
         {
@@ -211,16 +251,19 @@ internal sealed class BatteryFlyout : Form
         Label(g, item.Name, 45, top, w-(low ? 166 : 58), 40, 14, Ink, true);
         if (low) Label(g, T("LowLabel"), w-121, top, 108, 40, 12, Low, true, true);
         int width = (w-14)/3;
-        void Part(int i, string label, int? value)
+        void Part(int i, string label, int? value, bool? charging)
         {
             int x = 14 + i*width;
             Label(g, T(label), x, top+42, width-14, 18, 12, Secondary);
             Label(g, Percent(value), x, top+60, width-14, 32, 22, item.LastKnown ? Secondary : value <= threshold ? Low : Ink, true);
             Meter(g, x, top+98, width-15, value, threshold);
+            if (ShowCharging(item))
+                Label(g, ChargingText(charging), x, top+109, width-11, 20, 12,
+                    charging == true ? Accent : Secondary, charging == true);
         }
-        Part(0, "LeftBud", parts.LeftPercent);
-        Part(1, "RightBud", parts.RightPercent);
-        Part(2, "BatteryCase", parts.CasePercent);
+        Part(0, "LeftBud", parts.LeftPercent, parts.LeftCharging);
+        Part(1, "RightBud", parts.RightPercent, parts.RightCharging);
+        Part(2, "BatteryCase", parts.CasePercent, parts.CaseCharging);
     }
 
     internal static string DeviceGlyph(BluetoothBatteryDevice device)
@@ -336,7 +379,7 @@ internal sealed class BatteryFlyout : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _tips.Dispose();
+        if (disposing) { _motion.Dispose(); _tips.Dispose(); }
         base.Dispose(disposing);
     }
 }

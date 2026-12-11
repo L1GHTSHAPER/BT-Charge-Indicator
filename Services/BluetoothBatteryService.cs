@@ -395,7 +395,7 @@ internal sealed class BluetoothBatteryService : IDisposable
                 Components = new BatteryComponents(
                     reading.LeftBatteryPercent,
                     reading.RightBatteryPercent,
-                    reading.CaseBatteryPercent)
+                    reading.CaseBatteryPercent, reading.LeftCharging, reading.RightCharging, reading.CaseCharging)
             }
             : device).ToArray();
     }

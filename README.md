@@ -69,7 +69,21 @@ Battery reporting depends on the device firmware and Windows driver. Separate TW
 
 By default the icon shows the lowest available charge among connected devices. Hover to see the source. A question mark indicates no eligible reading. **Settings → Devices** lets you prioritize a device. If it disconnects, the icon returns to the lowest available charge. **Appearance** controls the panel theme, case inclusion and optional individual device icons. Ignoring a case affects tray readings only.
 
-![Battery panel example in dark mode with sample readings](docs/battery-panel-dark.png)
+The app theme follows Windows by default. Selecting Light or Dark under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
+
+![Light settings window](docs/settings-light.png)
+
+### Charging and runtime
+
+When a compatible report includes charging flags, the panel shows the state separately for each earbud and the case. Missing flags stay unknown. Disconnected devices and last-known percentages do not indicate live charging. The flags come from [Google Fast Pair](https://developers.google.com/nearby/fast-pair/specifications/extensions/batterynotification), [Nothing/CMF companion packets](https://github.com/SoaOaoS/something-x/blob/main/nothing_app/protocol.py) and [AirPods proximity advertisements](https://github.com/f-fritz/ha-airpods-bridge). Availability varies by firmware and connection state.
+
+![Example of charging indicators and estimated runtime using sample data](docs/charging-status.png)
+
+Open the graph icon or **Settings → History** to see the last hour, day or week. Hover over a measurement to read its time and value. Each device has its own timeline. The app records new measurements locally and leaves gaps between sessions. Windows properties without timestamps may only produce a measurement when the value changes.
+
+Runtime is an estimate at the recent discharge rate. It needs at least 15 minutes of measurements and two drops totaling three percentage points or more. For earbuds it uses the lower available earbud charge, excluding the case. Charging, rising levels, stale measurements and session changes interrupt the estimate.
+
+![History screen with sample earbud and case measurements](docs/charge-history.png)
 
 For compatible connected Nothing/CMF headphones and UGREEN Studio Pro (HP206), use **Gaming mode** in the device panel. The current mode is read on connection and refreshed in the background every 30 seconds; opening the menu does not start a blocking read. A click takes priority over a periodic read, performs a fresh check and verifies the mode after switching. A confirmation appears only after the headphones report the requested state. Device submenus also contain a direct switch, **Enable gaming mode on connection**, and **Refresh gaming mode status**. The automatic setting is saved per device and also applies when the app starts with headphones already connected; a manual toggle leaves it unchanged. When the current mode is unknown, the quick action reads it and attempts to enable low latency. Unsupported firmware or a busy companion connection may prevent control. This controls the headphones' firmware mode; latency still depends on the PC's audio path and Bluetooth connection. It does not select a Windows audio codec. Compare an immediate game action with its sound to evaluate delay; normal music playback is not a latency measurement.
 
@@ -142,7 +156,11 @@ The UGREEN Studio Pro adapter implements the [documented HP206 companion protoco
 
 Уведомления, меню и диалоги поддерживают русский и английский. По умолчанию язык выбирается по языку интерфейса Windows: русский для русской Windows, английский для остальных языков. В разделе **Настройки → Общие → Язык / Language** можно выбрать **Автоматически (Windows)**, **Русский** или **English**. Выбор сохраняется и применяется сразу, без перезапуска; имена устройств остаются прежними.
 
+Значок графика открывает раздел **История** с периодами за час, сутки и неделю. Для прогноза нужно от 15 минут наблюдений и хотя бы два снижения в сумме на три процентных пункта. Заряд кейса не влияет на прогноз работы наушников. Если устройство сообщает статус зарядки, панель показывает его отдельно для каждого компонента.
+
 ## Privacy
+
+The app stores up to seven days of timestamped measurements and device keys in `%LOCALAPPDATA%\BT Charge Indicator\history.json`. To clear the graph history, exit the app and remove that file. Preferences and the last known reading are stored separately.
 
 BT Charge Indicator processes Bluetooth device data locally and does not collect analytics or send device information. When automatic update checks are enabled, it contacts only the public GitHub Releases API for this repository; the option can be disabled in **Settings → General**.
 

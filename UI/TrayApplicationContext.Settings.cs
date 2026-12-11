@@ -7,33 +7,19 @@ namespace BTChargeIndicator.UI;
 
 internal sealed partial class TrayApplicationContext
 {
-    private void ShowSettings()
+    private void ShowSettings() => OpenSettings(null);
+    private void ShowHistory() => OpenSettings(4);
+
+    private void OpenSettings(int? page)
     {
-        if (_preferences is { IsDisposed: false })
+        if (_preferences is { IsDisposed: false } existing)
         {
-            _preferences.Activate();
+            if (page.HasValue) existing.SelectPage(page.Value);
+            existing.Activate();
             return;
         }
-        var icon = AppBranding.CreateIcon();
-        var form = _preferences = new Form();
-        form.SuspendLayout();
-        form.Icon = icon;
-        form.StartPosition = FormStartPosition.CenterScreen;
-        form.MaximizeBox = false;
-        form.MinimizeBox = false;
-        form.FormBorderStyle = FormBorderStyle.FixedDialog;
-        form.AutoScaleDimensions = new SizeF(96, 96);
-        form.AutoScaleMode = AutoScaleMode.Dpi;
-        form.ClientSize = new Size(500, 410);
-        form.Disposed += (_, _) => icon.Dispose();
-        var tabs = new TabControl { Bounds = new Rectangle(12, 12, 476, 342) };
-        var close = new Button { Bounds = new Rectangle(374, 365, 114, 32) };
-        close.Click += (_, _) => form.Close();
-        form.CancelButton = close;
-        form.Controls.AddRange([tabs, close]);
-        form.Text = AppText.Get("AppSettings") + " · BT Charge Indicator";
-        close.Text = AppText.Get("Close");
-        AddGeneralPage(tabs, () => form.BeginInvoke(() =>
+        var form = _preferences = new SettingsWindow(() => _settings.PanelTheme);
+        AddGeneralPage(form, () => form.BeginInvoke(() =>
         {
             if (_isExiting || form.IsDisposed) return;
             var location = form.Location;
@@ -41,62 +27,86 @@ internal sealed partial class TrayApplicationContext
             ShowSettings();
             _preferences!.Location = location;
         }));
-        AddAppearancePage(tabs);
-        AddDevicePage(tabs);
-        AddNotificationPage(tabs);
-        form.ResumeLayout(true);
+        AddAppearancePage(form);
+        AddDevicePage(form);
+        AddNotificationPage(form);
+        AddHistoryPage(form);
+        form.Finish(page ?? 0);
         form.Show();
     }
 
-    private static FlowLayoutPanel Page(TabControl tabs, string key)
+    private static SwitchRow Option(Control parent, string key, bool value, Action<bool> change)
     {
-        var page = new TabPage(AppText.Get(key)) { BackColor = SystemColors.Window };
-        var stack = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
-            Padding = new Padding(16, 14, 8, 8), AutoScroll = true
-        };
-        page.Controls.Add(stack);
-        tabs.TabPages.Add(page);
-        return stack;
-    }
-
-    private static CheckBox Option(Control parent, string key, bool value, Action<bool> change)
-    {
-        var box = new CheckBox { Text = AppText.Get(key), Checked = value, AutoSize = true, Margin = new Padding(4, 8, 4, 8) };
+        var box = new SwitchRow { Text = AppText.Get(key), Checked = value };
         box.Click += (_, _) => change(box.Checked);
         parent.Controls.Add(box);
         return box;
     }
 
-    private static ComboBox Choice(Control parent, string key, string[] choices, int index, Action<int>? change = null)
+    private static ChoiceRow Choice(Control parent, string key, string[] choices, int index, Action<int>? change = null)
     {
-        var row = new Panel { Size = new Size(412, 32) };
-        var label = new Label { Text = AppText.Get(key), AutoEllipsis = true, Bounds = new Rectangle(0, 4, 184, 24) };
-        var combo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = label.Text,
-            Bounds = new Rectangle(188, 0, 224, 28), DropDownWidth = 300
-        };
-        combo.Items.AddRange(choices);
-        combo.SelectedIndex = index;
+        var row = new ChoiceRow { Text = AppText.Get(key) };
+        row.Items.AddRange(choices);
+        row.SelectedIndex = index;
         if (change is not null)
-            combo.SelectionChangeCommitted += (_, _) => { if (combo.SelectedIndex >= 0) change(combo.SelectedIndex); };
-        row.Controls.AddRange([label, combo]);
+            row.SelectionChangeCommitted += (_, _) => { if (row.SelectedIndex >= 0) change(row.SelectedIndex); };
         parent.Controls.Add(row);
-        return combo;
+        return row;
     }
 
     private static void Command(Control parent, string key, Action run)
     {
-        var button = new Button { Text = AppText.Get(key), AutoSize = true, MinimumSize = new Size(166, 30) };
+        var button = new SurfaceButton { Text = AppText.Get(key) };
+        if (parent is FlowLayoutPanel { FlowDirection: FlowDirection.LeftToRight }) button.Width = 240;
         button.Click += (_, _) => run();
         parent.Controls.Add(button);
     }
 
-    private void AddGeneralPage(TabControl tabs, Action relocalize)
+    private void AddHistoryPage(SettingsWindow window)
     {
-        var page = Page(tabs, "General");
+        var page = window.AddPage("History", "\uE9D2");
+        var device = Choice(page, "DeviceName", [], -1);
+        var ranges = new[] { TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7) };
+        var period = Choice(page, "Period", [AppText.Get("OneHour"), AppText.Get("OneDay"), AppText.Get("OneWeek")], 1);
+        var chart = new HistoryChart();
+        page.Controls.Add(chart);
+        string[] keys = [];
+        void Plot()
+        {
+            var key = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
+            var live = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
+            chart.SetData(key is null ? [] : _log.Samples(key), DateTimeOffset.UtcNow,
+                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live));
+        }
+        void RefreshHistory()
+        {
+            if (device.DroppedDown || period.DroppedDown) return;
+            var previous = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
+            keys = GetVisibleDevices().Select(GetDeviceKey).Concat(_log.Keys.Where(key =>
+                    _settings.Devices.TryGetValue(key, out var pref) && !pref.IsHidden))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            device.Items.Clear();
+            foreach (var key in keys)
+            {
+                var pref = _settings.Devices[key];
+                device.Items.Add(pref.CustomName ?? pref.LastKnownName ?? AppText.Get("UnknownDevice"));
+            }
+            device.SelectedIndex = keys.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(keys,previous));
+            device.Enabled = keys.Length > 0;
+            Plot();
+        }
+        void UpdateIfVisible() { if (page.Visible) RefreshHistory(); }
+        device.SelectionChangeCommitted += (_, _) => Plot();
+        period.SelectionChangeCommitted += (_, _) => Plot();
+        page.VisibleChanged += (_, _) => UpdateIfVisible();
+        _devicesChanged += UpdateIfVisible;
+        page.Disposed += (_, _) => _devicesChanged -= UpdateIfVisible;
+        RefreshHistory();
+    }
+
+    private void AddGeneralPage(SettingsWindow tabs, Action relocalize)
+    {
+        var page = tabs.AddPage("General", "\uE713");
         Choice(page, "Language", [AppText.Get("LanguageAuto"), AppText.Get("LanguageRussian"), AppText.Get("LanguageEnglish")],
             (int)_settings.Language, index =>
             {
@@ -135,17 +145,18 @@ internal sealed partial class TrayApplicationContext
         Command(page, "BluetoothSettings", OpenBluetoothSettings);
     }
 
-    private void AddAppearancePage(TabControl tabs)
+    private void AddAppearancePage(SettingsWindow tabs)
     {
-        var page = Page(tabs, "Appearance");
+        var page = tabs.AddPage("Appearance", "\uE771");
         Choice(page, "PanelTheme", [AppText.Get("SystemTheme"), AppText.Get("LightTheme"), AppText.Get("DarkTheme")],
             (int)_settings.PanelTheme, index =>
             {
                 _settings.PanelTheme = (PanelTheme)index;
+                tabs.ApplyTheme();
                 SaveDeviceSettings(false);
             });
         var styles = Enum.GetValues<TrayIconStyle>();
-        var preview = new PictureBox { Size = new Size(412, 46) };
+        var preview = new PictureBox { Size = new Size(488, 46) };
         preview.Paint += (_, e) =>
         {
             int size = preview.Height * 3 / 4;
@@ -178,9 +189,9 @@ internal sealed partial class TrayApplicationContext
         Command(page, "PanelPreview", () => ShowPanel(Cursor.Position));
     }
 
-    private void AddDevicePage(TabControl tabs)
+    private void AddDevicePage(SettingsWindow tabs)
     {
-        var page = Page(tabs, "Devices");
+        var page = tabs.AddPage("Devices", "\uE702");
         string[] keys = [];
         BluetoothBatteryDevice[] devices = [];
         BluetoothBatteryDevice? selection = null;
@@ -190,7 +201,7 @@ internal sealed partial class TrayApplicationContext
             _settings.SelectedTrayDevice = index > 0 ? keys[index-1] : null;
             SaveDeviceSettings();
         });
-        page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(410, 0) });
+        page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(488, 0) });
         var selected = Choice(page, "DeviceName", [], -1);
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
@@ -199,7 +210,7 @@ internal sealed partial class TrayApplicationContext
             if (!value && selection is not null) _lowBatteryNotifications.Remove(selection.Id);
             Edit(p => p.LowBatteryNotifications = value);
         });
-        var actions = new FlowLayoutPanel { Size = new Size(420, 44) };
+        var actions = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
         page.Controls.Add(actions);
         Command(actions, "Rename", () =>
         {
@@ -257,9 +268,9 @@ internal sealed partial class TrayApplicationContext
         Reload();
     }
 
-    private void AddNotificationPage(TabControl tabs)
+    private void AddNotificationPage(SettingsWindow tabs)
     {
-        var page = Page(tabs, "Notifications");
+        var page = tabs.AddPage("Notifications", "\uEA8F");
         var limits = new[] { 10,15,20,25,30,40,50,_settings.LowBatteryThreshold }.Distinct().Order().ToArray();
         Choice(page, "BatteryLimit", limits.Select(n => $"{n}%").ToArray(),
             Array.IndexOf(limits, _settings.LowBatteryThreshold), index =>
@@ -290,7 +301,9 @@ internal sealed partial class TrayApplicationContext
             if (!enabled) _connectionNotifications.Clear();
             _settingsStore.Save(_settings);
         });
-        Command(page, "PreviewConnection", () => ShowConnectionPreview(true));
-        Command(page, "PreviewDisconnection", () => ShowConnectionPreview(false));
+        var examples = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        page.Controls.Add(examples);
+        Command(examples, "PreviewConnection", () => ShowConnectionPreview(true));
+        Command(examples, "PreviewDisconnection", () => ShowConnectionPreview(false));
     }
 }

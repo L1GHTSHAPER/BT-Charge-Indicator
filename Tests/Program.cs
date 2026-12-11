@@ -12,6 +12,7 @@ using (var service = new BluetoothBatteryService())
 }
 
 BatteryHistoryTests.Run();
+ChargeLogTests.Run();
 await LocalizationTests.RunAsync();
 NothingLowLatencyTests.Run();
 UgreenLowLatencyTests.Run();

@@ -489,12 +489,14 @@ internal sealed class NothingBatteryService
         int? left = null;
         int? right = null;
         int? chargingCase = null;
+        bool? leftCharging = null, rightCharging = null, caseCharging = null;
         var count = payload[0];
 
         for (var index = 1; index + 1 < payload.Length && index < 1 + count * 2; index += 2)
         {
             var type = payload[index];
             var percentage = payload[index + 1] & 0x7F;
+            var charging = (payload[index + 1] & 0x80) != 0;
             if (percentage > 100)
             {
                 continue;
@@ -504,17 +506,20 @@ internal sealed class NothingBatteryService
             {
                 case 2:
                     left = percentage;
+                    leftCharging = charging;
                     break;
                 case 3:
                     right = percentage;
+                    rightCharging = charging;
                     break;
                 case 4:
                     chargingCase = percentage;
+                    caseCharging = charging;
                     break;
             }
         }
 
-        var reading = new TwsBatteryReading(left, right, chargingCase);
+        var reading = new TwsBatteryReading(left, right, chargingCase, leftCharging, rightCharging, caseCharging);
         return reading.HasKnownLevel ? reading : null;
     }
 

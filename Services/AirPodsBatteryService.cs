@@ -126,7 +126,10 @@ internal sealed class AirPodsBatteryService : IDisposable
             knownLevels.Min(),
             left,
             right,
-            chargingCase);
+            chargingCase,
+            left.HasValue ? (payload[7] & (isFlipped ? 0x20 : 0x10)) != 0 : null,
+            right.HasValue ? (payload[7] & (isFlipped ? 0x10 : 0x20)) != 0 : null,
+            chargingCase.HasValue ? (payload[7] & 0x40) != 0 : null);
     }
 
     private event Action<AirPodsBatteryReading>? ReadingAvailable;
@@ -274,7 +277,8 @@ internal sealed record AirPodsBatteryReading(
     int BatteryPercent,
     int? LeftBatteryPercent,
     int? RightBatteryPercent,
-    int? CaseBatteryPercent)
+    int? CaseBatteryPercent,
+    bool? LeftCharging, bool? RightCharging, bool? CaseCharging)
 {
     public DateTimeOffset? MeasuredAt { get; init; }
 }

@@ -150,7 +150,7 @@ internal sealed class ConnectionToastForm : Form
         base.Dispose(disposing);
     }
 
-    private static bool ClientAnimationsEnabled()
+    internal static bool ClientAnimationsEnabled()
     {
         var enabled = true;
         return !SystemParametersInfo(0x1042, 0, ref enabled, 0) || enabled;

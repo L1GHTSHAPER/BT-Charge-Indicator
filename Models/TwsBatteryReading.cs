@@ -3,11 +3,15 @@ namespace BTChargeIndicator.Models;
 internal sealed record TwsBatteryReading(
     int? LeftPercent,
     int? RightPercent,
-    int? CasePercent)
+    int? CasePercent,
+    bool? LeftCharging = null,
+    bool? RightCharging = null,
+    bool? CaseCharging = null)
 {
     public DateTimeOffset? MeasuredAt { get; init; }
 
-    public BatteryComponents Components => new(LeftPercent, RightPercent, CasePercent);
+    public BatteryComponents Components => new(LeftPercent, RightPercent, CasePercent,
+        LeftCharging, RightCharging, CaseCharging);
 
     public int? LowestPercent
     {

@@ -45,7 +45,7 @@ Log: {1}</value>
     <value>Open Bluetooth settings</value>
   </data>
   <data name="LowLatencyMenu" xml:space="preserve">
-    <value>Gaming mode / low latency…</value>
+    <value>About gaming mode / low latency…</value>
   </data>
   <data name="LowLatencyTooltip" xml:space="preserve">
     <value>Check Bluetooth LE Audio support and open Windows settings</value>
@@ -53,6 +53,28 @@ Log: {1}</value>
   <data name="LowBatteryNotifications" xml:space="preserve">
     <value>Notify when battery is low</value>
   </data>
+  <data name="GamingMode" xml:space="preserve"><value>Gaming mode</value></data>
+  <data name="GamingModeToggle" xml:space="preserve"><value>Low latency</value></data>
+  <data name="GamingModeRefresh" xml:space="preserve"><value>Refresh gaming mode status</value></data>
+  <data name="GamingModeAuto" xml:space="preserve"><value>Enable gaming mode on connection</value></data>
+  <data name="GamingModeReading" xml:space="preserve"><value>Reading / applying mode…</value></data>
+  <data name="GamingModeOn" xml:space="preserve"><value>Gaming mode is on</value></data>
+  <data name="GamingModeOff" xml:space="preserve"><value>Gaming mode is off</value></data>
+  <data name="GamingModeUnavailable" xml:space="preserve"><value>Mode unavailable</value></data>
+  <data name="GamingModeDisconnected" xml:space="preserve"><value>Connect the headphones to change mode</value></data>
+  <data name="GamingModeUnavailableHelp" xml:space="preserve"><value>The firmware may not support this control, or another companion app may be using the connection. Try reading the mode again.</value></data>
+  <data name="GamingModeFailed" xml:space="preserve"><value>{0}: the headphones did not confirm the requested mode. Check the connection, close other companion apps and try again.</value></data>
+  <data name="GamingModeQuick" xml:space="preserve"><value>{0} — gaming mode: {1}</value></data>
+  <data name="GamingModeInline" xml:space="preserve"><value>Gaming mode: {0}</value></data>
+  <data name="GamingModeShortOn" xml:space="preserve"><value>on</value></data>
+  <data name="GamingModeShortOff" xml:space="preserve"><value>off</value></data>
+  <data name="GamingModeShortUnknown" xml:space="preserve"><value>enable</value></data>
+  <data name="GamingModeShortDisconnected" xml:space="preserve"><value>disconnected</value></data>
+  <data name="GamingModeEnabling" xml:space="preserve"><value>enabling…</value></data>
+  <data name="GamingModeDisabling" xml:space="preserve"><value>disabling…</value></data>
+  <data name="GamingModeConfirmed" xml:space="preserve"><value>{0}: the headphones confirmed the selected mode.</value></data>
+  <data name="GamingModeCachedHelp" xml:space="preserve"><value>Click to switch. The headphones' mode is read in the background every 30 seconds and verified after switching.</value></data>
+  <data name="GamingModeCheckedAt" xml:space="preserve"><value>Mode checked at: {0:HH:mm:ss}</value></data>
   <data name="DeviceConnections" xml:space="preserve">
     <value>Device connections</value>
   </data>
@@ -324,7 +346,9 @@ Attempt: {9}</value>
     <value>Gaming mode / low latency</value>
   </data>
   <data name="LowLatencyHelp" xml:space="preserve">
-    <value>Windows cannot force gaming mode on a headset. Enable it on the headset or in the manufacturer’s app.
+    <value>For compatible Nothing/CMF headphones and UGREEN Studio Pro (HP206), click the gaming mode switch in the device panel. The state is read in the background and verified after switching. The device menu also contains a switch and Enable gaming mode on connection.
+
+Windows has no universal gaming-mode switch for all headphones. For other models, use the headset controls or the manufacturer's app. Low latency may make playback less resilient to interference.
 
 For lower latency in Windows 11, check Bluetooth LE Audio:
 1. Open “Bluetooth &amp; devices” → “Devices”.
@@ -394,4 +418,33 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ChooseTrayDevices" xml:space="preserve"><value>Choose up to three devices</value></data>
   <data name="NoSelectedOnline" xml:space="preserve"><value>No selected device connected</value></data>
   <data name="InheritThreshold" xml:space="preserve"><value>Use global threshold</value></data>
+  <data name="Devices" xml:space="preserve"><value>Devices</value></data>
+  <data name="AppSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="General" xml:space="preserve"><value>General</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="PanelTheme" xml:space="preserve"><value>Panel theme</value></data>
+  <data name="SystemTheme" xml:space="preserve"><value>System</value></data>
+  <data name="LightTheme" xml:space="preserve"><value>Light</value></data>
+  <data name="DarkTheme" xml:space="preserve"><value>Dark</value></data>
+  <data name="IncludeCase" xml:space="preserve"><value>Include charging case in tray icon</value></data>
+  <data name="PreferredDevice" xml:space="preserve"><value>Preferred device in tray</value></data>
+  <data name="Lowest" xml:space="preserve"><value>Lowest connected battery</value></data>
+  <data name="ConnectedCount" xml:space="preserve"><value>Connected · {0}</value></data>
+  <data name="OfflineCount" xml:space="preserve"><value>Disconnected ({0})</value></data>
+  <data name="LeftBud" xml:space="preserve"><value>Left</value></data>
+  <data name="RightBud" xml:space="preserve"><value>Right</value></data>
+  <data name="BatteryCase" xml:space="preserve"><value>Case</value></data>
+  <data name="LowLabel" xml:space="preserve"><value>Low battery</value></data>
+  <data name="RefreshShort" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Updating" xml:space="preserve"><value>Refreshing…</value></data>
+  <data name="NoConnected" xml:space="preserve"><value>No connected devices</value></data>
+  <data name="NoIncluded" xml:space="preserve"><value>No devices selected for the tray</value></data>
+  <data name="BatteryLimit" xml:space="preserve"><value>Low battery threshold</value></data>
+  <data name="TrayFallback" xml:space="preserve"><value>If unavailable, show the lowest connected battery.</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="PanelPreview" xml:space="preserve"><value>Preview panel</value></data>
+  <data name="ConnectionCards" xml:space="preserve"><value>Connection and disconnection cards</value></data>
+  <data name="QuietFullscreen" xml:space="preserve"><value>Mute alerts during fullscreen games and presentations</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Low battery notification sound</value></data>
 </root>

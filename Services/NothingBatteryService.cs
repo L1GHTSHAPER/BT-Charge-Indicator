@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using BTChargeIndicator.Models;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Rfcomm;
@@ -23,11 +24,15 @@ internal sealed class NothingBatteryService
     private const ushort BatteryEvent = 0xE001;
 
     private static readonly Guid PreferredServiceUuid = new("DF21FE2C-2515-4FDB-8886-F12C4D67927C");
+    // CMF exposes the control protocol separately from the battery/status service.
+    private static readonly Guid ControlServiceUuid = new("AEAC4A03-DFF5-498F-843A-34487CF133EB");
     private static readonly Guid SerialPortUuid = RfcommServiceId.SerialPort.Uuid;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(45);
 
     private readonly object _syncRoot = new();
     private readonly Dictionary<ulong, CachedReading> _cache = [];
+    // Battery scans and companion controls share one RFCOMM session per device.
+    private readonly ConcurrentDictionary<ulong, SemaphoreSlim> _deviceLocks = new();
 
     public async Task<TwsBatteryReading?> GetReadingAsync(
         string? bluetoothAddress,
@@ -54,9 +59,14 @@ internal sealed class NothingBatteryService
             }
         }
 
+        using var cancellation = new CancellationTokenSource(timeout);
+        var deviceLock = _deviceLocks.GetOrAdd(address, _ => new SemaphoreSlim(1, 1));
+        var acquired = false;
         try
         {
-            var reading = await ReadFromDeviceAsync(address, timeout).WaitAsync(timeout);
+            await deviceLock.WaitAsync(cancellation.Token);
+            acquired = true;
+            var reading = await ReadFromDeviceAsync(address, timeout, cancellation.Token);
             if (reading is not null)
             {
                 lock (_syncRoot)
@@ -72,19 +82,24 @@ internal sealed class NothingBatteryService
         {
             return (null, true);
         }
+        finally
+        {
+            if (acquired) deviceLock.Release();
+        }
     }
 
     private static async Task<TwsBatteryReading?> ReadFromDeviceAsync(
         ulong address,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
-        using var device = await BluetoothDevice.FromBluetoothAddressAsync(address);
+        using var device = await BluetoothDevice.FromBluetoothAddressAsync(address).AsTask(cancellationToken);
         if (device is null)
         {
             return null;
         }
 
-        var result = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
+        var result = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached).AsTask(cancellationToken);
         if (result.Error != BluetoothError.Success)
         {
             throw new IOException();
@@ -96,22 +111,26 @@ internal sealed class NothingBatteryService
             .ToArray();
 
         var failed = false;
-        foreach (var service in services)
+        try
         {
-            using (service)
+            foreach (var service in services)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var reading = await TryReadServiceAsync(service, timeout);
+                    var reading = await TryReadServiceAsync(service, timeout, cancellationToken);
                     if (reading is not null) return reading;
                 }
-                catch (Exception)
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     failed = true;
                 }
             }
         }
-
+        finally
+        {
+            foreach (var service in result.Services) service.Dispose();
+        }
         if (failed) throw new IOException();
         return null;
     }
@@ -147,7 +166,8 @@ internal sealed class NothingBatteryService
 
     private static async Task<TwsBatteryReading?> TryReadServiceAsync(
         RfcommDeviceService service,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
         using var socket = new StreamSocket();
         var connectTimeout = TimeSpan.FromMilliseconds(Math.Min(timeout.TotalMilliseconds, 1500));
@@ -155,7 +175,7 @@ internal sealed class NothingBatteryService
                 service.ConnectionHostName,
                 service.ConnectionServiceName,
                 SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication)
-            .AsTask()
+            .AsTask(cancellationToken)
             .WaitAsync(connectTimeout);
 
         using var writer = new DataWriter(socket.OutputStream);
@@ -168,13 +188,14 @@ internal sealed class NothingBatteryService
         var probe = BuildFrame(GetProtocolVersion, [], sequence++);
         var legacyProbe = new byte[] { 0x02, 0x03, 0x00, 0x00 };
         writer.WriteBytes(probe.Concat(legacyProbe).ToArray());
-        await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+        await writer.StoreAsync().AsTask(cancellationToken).WaitAsync(TimeSpan.FromSeconds(1));
 
         var buffer = new List<byte>();
         var deadline = DateTimeOffset.UtcNow + timeout;
         var activationSent = false;
         var batteryQuerySent = false;
         var activationSentAt = DateTimeOffset.MinValue;
+        Task<uint>? pendingRead = null;
 
         while (DateTimeOffset.UtcNow < deadline)
         {
@@ -185,7 +206,11 @@ internal sealed class NothingBatteryService
 
             try
             {
-                var loaded = await reader.LoadAsync(256).AsTask().WaitAsync(readWindow);
+                // Keep the same read across timer ticks; issuing another LoadAsync
+                // while the first is pending causes an illegal concurrent read.
+                pendingRead ??= reader.LoadAsync(256).AsTask(cancellationToken);
+                var loaded = await pendingRead.WaitAsync(readWindow, cancellationToken);
+                pendingRead = null;
                 if (loaded > 0)
                 {
                     var bytes = new byte[loaded];
@@ -207,7 +232,7 @@ internal sealed class NothingBatteryService
             if (parsed.ProtocolVersionReceived && !activationSent)
             {
                 writer.WriteBytes(BuildFrame(SetActivated, [], sequence++));
-                await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+                await writer.StoreAsync().AsTask(cancellationToken).WaitAsync(TimeSpan.FromSeconds(1));
                 activationSent = true;
                 activationSentAt = DateTimeOffset.UtcNow;
             }
@@ -217,13 +242,128 @@ internal sealed class NothingBatteryService
                  activationSent && DateTimeOffset.UtcNow - activationSentAt >= TimeSpan.FromMilliseconds(700)))
             {
                 writer.WriteBytes(BuildFrame(GetBattery, [], sequence++));
-                await writer.StoreAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+                await writer.StoreAsync().AsTask(cancellationToken).WaitAsync(TimeSpan.FromSeconds(1));
                 batteryQuerySent = true;
             }
 
         }
 
         return null;
+    }
+
+    public async Task<GamingModeResult> GetLowLatencyModeAsync(
+        string? bluetoothAddress,
+        bool? requestedMode,
+        CancellationToken cancellationToken = default,
+        Action<string>? trace = null)
+    {
+        if (!TryParseAddress(bluetoothAddress, out var address)) return new(null, false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(8));
+        var deviceLock = _deviceLocks.GetOrAdd(address, _ => new SemaphoreSlim(1, 1));
+        var acquired = false;
+        try
+        {
+            await deviceLock.WaitAsync(cancellation.Token);
+            acquired = true;
+            using var device = await BluetoothDevice.FromBluetoothAddressAsync(address).AsTask(cancellation.Token);
+            if (device is null || device.ConnectionStatus != BluetoothConnectionStatus.Connected)
+                return new(null, false);
+            var services = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached).AsTask(cancellation.Token);
+            try
+            {
+                if (services.Error != BluetoothError.Success) return new(null, false);
+                foreach (var service in services.Services
+                             .Where(service => IsCandidateService(service.ServiceId.Uuid))
+                             .OrderBy(service => service.ServiceId.Uuid == ControlServiceUuid
+                                 ? -1 : ServicePriority(service.ServiceId.Uuid)))
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    trace?.Invoke($"RFCOMM service: {service.ServiceId.Uuid:D}");
+                    var result = await TryControlServiceAsync(service, requestedMode, cancellation.Token, trace);
+                    if (result is not null) return result;
+                }
+                return new(null, false);
+            }
+            finally
+            {
+                foreach (var service in services.Services) service.Dispose();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch
+        {
+            // Unsupported firmware, busy companion apps and radio loss are expected.
+            return new(null, false);
+        }
+        finally
+        {
+            if (acquired) deviceLock.Release();
+        }
+    }
+
+    private static async Task<GamingModeResult?> TryControlServiceAsync(
+        RfcommDeviceService service,
+        bool? requestedMode,
+        CancellationToken cancellationToken,
+        Action<string>? trace)
+    {
+        using var sessionCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        sessionCancellation.CancelAfter(TimeSpan.FromMilliseconds(3500));
+        var token = sessionCancellation.Token;
+        using var socket = new StreamSocket();
+        var operation = new NothingLowLatencyProtocol(requestedMode);
+        try
+        {
+            await socket.ConnectAsync(service.ConnectionHostName, service.ConnectionServiceName,
+                SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication).AsTask(token);
+            using var reader = new DataReader(socket.InputStream) { InputStreamOptions = InputStreamOptions.Partial };
+            using var writer = new DataWriter(socket.OutputStream);
+            var buffer = new List<byte>();
+            Task<uint>? pendingRead = null;
+
+            async Task SendAsync(byte[]? frame)
+            {
+                if (frame is null) return;
+                trace?.Invoke($"TX {Convert.ToHexString(frame)}");
+                writer.WriteBytes(frame);
+                await writer.StoreAsync().AsTask(token);
+            }
+
+            // Do not mix the legacy status probe into a control session: some
+            // firmware stops accepting writes after a frame without a CRC.
+            await SendAsync(operation.Start(DateTimeOffset.UtcNow));
+            while (!operation.IsComplete)
+            {
+                token.ThrowIfCancellationRequested();
+                pendingRead ??= reader.LoadAsync(256).AsTask(token);
+                if (await Task.WhenAny(pendingRead, Task.Delay(100, token)) == pendingRead)
+                {
+                    var loaded = await pendingRead;
+                    pendingRead = null;
+                    if (loaded == 0) break;
+                    var bytes = new byte[loaded];
+                    reader.ReadBytes(bytes);
+                    buffer.AddRange(bytes);
+                    while (NothingLowLatencyProtocol.ReadFrame(buffer) is { } frame)
+                    {
+                        trace?.Invoke($"RX command={frame.Command:X4}; sequence={frame.Sequence}; " +
+                                      $"status={frame.ResponseStatus}; payload={Convert.ToHexString(frame.Payload)}");
+                        await SendAsync(operation.Receive(frame, DateTimeOffset.UtcNow));
+                        if (operation.IsComplete) break;
+                    }
+                }
+                await SendAsync(operation.Tick(DateTimeOffset.UtcNow));
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch
+        {
+            // Try another service only if this one never answered the mode query.
+        }
+        // A write is sent only after a recognized state. Never repeat an
+        // unconfirmed write on a different service or report its ACK as success.
+        return operation.HasRecognizedState ? operation.Result : null;
     }
 
     internal static byte[] BuildFrame(ushort command, byte[] payload, byte sequence)
@@ -380,7 +520,7 @@ internal sealed class NothingBatteryService
 
     private static int? DecodeLegacyPercentage(byte value) => value <= 100 ? value : null;
 
-    private static ushort ComputeCrc16(ReadOnlySpan<byte> data)
+    internal static ushort ComputeCrc16(ReadOnlySpan<byte> data)
     {
         ushort crc = 0xFFFF;
         foreach (var value in data)

@@ -2,6 +2,15 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## Unreleased
+
+- Added a light and dark device panel with component readings, gaming mode, refresh and collapsible disconnected devices.
+- Moved settings into four tabs, with tray icon previews, preferred device selection, optional individual icons and an option to ignore charging cases in the tray.
+- Excluded disconnected devices from the tray charge and matched the tooltip to the displayed reading.
+- Added device icons, component readings and hover pause to connection cards, plus optional quiet mode and low battery sound control.
+
+- Added optional gaming mode controls for supported Nothing/CMF and UGREEN Studio Pro headphones.
+
 ## 1.9.0 - 2026-12-04
 
 - Choose a low-battery warning threshold for each device or let it inherit the global threshold.

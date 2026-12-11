@@ -97,6 +97,13 @@ internal sealed class ConnectionToastForm : Form
     private void AdvanceAnimation()
     {
         var elapsed = _clock.Elapsed.TotalSeconds;
+        if (!_dismissed && elapsed >= 0.65 && elapsed < Duration - 0.28 &&
+            ClientRectangle.Contains(PointToClient(Cursor.Position)))
+        {
+            _clock.Stop();
+            return;
+        }
+        _clock.Start();
         var ending = _dismissed ? elapsed - _dismissedAt : elapsed - (Duration - 0.28);
         if (ending >= 0.28) { Close(); return; }
         var enter = Math.Clamp(elapsed / 0.30, 0, 1);
@@ -187,7 +194,17 @@ internal static class ConnectionToastRenderer
         graphics.ScaleTransform(iconScale, iconScale);
         using var symbol = new Pen(notification.IsConnected ? Purple : Color.FromArgb(145, 143, 153), 3.6f)
         { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        graphics.DrawLines(symbol, new PointF[] { new(-9, -10), new(10, 6), new(0, 16), new(0, -16), new(10, -6), new(-9, 10) });
+        if (notification.Glyph is { } glyph)
+        {
+            using var glyphFont = new Font("Segoe MDL2 Assets", 30, GraphicsUnit.Pixel);
+            using var symbolFill = new SolidBrush(symbol.Color);
+            using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            graphics.DrawString(glyph, glyphFont, symbolFill, new RectangleF(-25, -25, 50, 50), center);
+        }
+        else
+        {
+            graphics.DrawLines(symbol, new PointF[] { new(-9, -10), new(10, 6), new(0, 16), new(0, -16), new(10, -6), new(-9, 10) });
+        }
         graphics.Restore(iconState);
         using var badge = new SolidBrush(notification.IsConnected ? Purple : Color.FromArgb(83, 80, 94));
         graphics.FillEllipse(background, 57, 65, 22, 22);
@@ -214,7 +231,13 @@ internal static class ConnectionToastRenderer
         graphics.DrawString(notification.DeviceName, name, white, new RectangleF(89, 40, 241, 25), format);
         var description = notification.IsConnected && notification.BatteryPercent is int battery
             ? AppText.Format("ConnectionBattery", battery) : AppText.Get("BluetoothDevice");
-        graphics.DrawString(description, detail, gray, 91, 70);
+        if (notification.IsConnected && notification.Components is { } parts)
+        {
+            static string Part(string key, int? n) => AppText.Get(key) + (n is null ? " —" : $" {n}%");
+            description = string.Join(" · ", Part("LeftShort", parts.LeftPercent), Part("RightShort", parts.RightPercent),
+                Part("CaseShort", parts.CasePercent));
+        }
+        graphics.DrawString(description, detail, gray, new RectangleF(91, 70, 258, 23), format);
         using var close = new Pen(Color.FromArgb(145, 141, 155), 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         graphics.DrawLine(close, 344, 17, 350, 23);
         graphics.DrawLine(close, 350, 17, 344, 23);

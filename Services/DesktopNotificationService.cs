@@ -19,6 +19,13 @@ internal static class DesktopNotificationService
 
     private static bool _registrationAttempted;
 
+    [DllImport("shell32.dll")]
+    private static extern int SHQueryUserNotificationState(out int state);
+
+    // QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE.
+    internal static bool IsFullscreenOrPresenting() =>
+        SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4;
+
     public static void Initialize()
     {
         try
@@ -36,14 +43,14 @@ internal static class DesktopNotificationService
         string message,
         string actionLabel,
         string actionUri,
-        bool allowSnooze = false)
+        bool allowSnooze = false, bool silent = false)
     {
         try
         {
             EnsureRegistered();
 
             var document = new XmlDocument();
-            document.LoadXml(BuildToastXml(title, message, actionLabel, actionUri, allowSnooze));
+            document.LoadXml(BuildToastXml(title, message, actionLabel, actionUri, allowSnooze, silent));
 
             ToastNotificationManager
                 .CreateToastNotifier(AppUserModelId)
@@ -58,7 +65,7 @@ internal static class DesktopNotificationService
     }
 
     internal static string BuildToastXml(
-        string title, string message, string actionLabel, string actionUri, bool allowSnooze = false)
+        string title, string message, string actionLabel, string actionUri, bool allowSnooze = false, bool silent = false)
     {
         var escapedActionLabel = Escape(actionLabel);
         var escapedActionUri = Escape(actionUri);
@@ -90,6 +97,7 @@ internal static class DesktopNotificationService
                      <text>{Escape(message)}</text>
                    </binding>
                  </visual>
+                 {(silent ? "<audio silent=\"true\"/>" : "")}
                  {actions}
                </toast>
                """;

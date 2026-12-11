@@ -41,6 +41,21 @@ internal sealed class BluetoothBatteryService : IDisposable
     private readonly AirPodsBatteryService _airPodsBatteryService = new();
     private readonly FastPairBatteryService _fastPairBatteryService = new();
     private readonly NothingBatteryService _nothingBatteryService = new();
+    private readonly UgreenLowLatencyService _ugreenLowLatencyService = new();
+
+    internal static bool CanControlLowLatency(BluetoothBatteryDevice device) =>
+        !string.IsNullOrWhiteSpace(device.Address) &&
+        (device.BatterySource == BatteryReadingSource.NothingRfcomm || IsLikelyNothingOrCmf(device) ||
+         UgreenLowLatencyService.IsSupported(device));
+
+    public Task<GamingModeResult> GetLowLatencyModeAsync(
+        BluetoothBatteryDevice device, bool? requestedMode = null, CancellationToken cancellationToken = default,
+        Action<string>? trace = null) =>
+        UgreenLowLatencyService.IsSupported(device)
+            ? _ugreenLowLatencyService.GetLowLatencyModeAsync(device.Address, requestedMode, cancellationToken, trace)
+            : CanControlLowLatency(device)
+            ? _nothingBatteryService.GetLowLatencyModeAsync(device.Address, requestedMode, cancellationToken, trace)
+            : Task.FromResult(new GamingModeResult(null, false));
 
     public void ResetGattSession() => _propertyGatt.Retain([]);
 

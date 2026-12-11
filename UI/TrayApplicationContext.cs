@@ -6,7 +6,7 @@ using BTChargeIndicator.Settings;
 
 namespace BTChargeIndicator.UI;
 
-internal sealed class TrayApplicationContext : ApplicationContext
+internal sealed partial class TrayApplicationContext : ApplicationContext
 {
     private readonly BluetoothBatteryService _bluetoothService = new();
     private readonly BluetoothDeviceWatcher _deviceWatcher = new();
@@ -15,13 +15,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly UpdateService _updateService = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly NotifyIcon _notifyIcon;
+    private readonly TrayMenuController _trayMenu;
     private readonly Bitmap _appLogo = AppBranding.CreateLogoBitmap(24);
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
-    // Images are shared across rebuilt menus and owned by this context.
-    private readonly Dictionary<(TrayIconStyle Style, int Threshold), Bitmap> _trayIconPreviews = [];
+    private readonly Dictionary<string, GamingModeResult> _gamingModes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _gamingModeCheckedAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task> _gamingModeTasks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CancellationTokenSource> _gamingModeOperations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _gamingModeRequested = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _gamingModeConnectionEpoch = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _gamingModeConnected = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _gamingModeRestoreAttempted = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _gamingModeCancellation = new();
+    private BatteryFlyout? _flyout;
+    private Form? _preferences;
+    private event Action? _devicesChanged;
 
     private readonly BatteryHistory _history = new();
     private long _sessionBoundary;
@@ -64,8 +75,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Visible = true,
             ContextMenuStrip = BuildContextMenu()
         };
-        _notifyIcon.MouseClick += NotifyIcon_MouseClick;
-        _notifyIcon.DoubleClick += (_, _) => OpenBluetoothSettings();
+        _trayMenu = new TrayMenuController(_notifyIcon.ContextMenuStrip!, BuildContextMenu, () => { });
+        BindTrayClicks(_notifyIcon);
         _connectionNotifications.Idle += ConnectionNotifications_Idle;
 
         _refreshTimer = new System.Windows.Forms.Timer
@@ -100,6 +111,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    private void BindTrayClicks(NotifyIcon icon)
+    {
+        icon.MouseClick += NotifyIcon_MouseClick;
+        icon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            _flyout?.Hide();
+            OpenBluetoothSettings();
+        };
+    }
+
     private void DeviceWatcher_Changed(BluetoothDeviceChangeKind change)
     {
         // DeviceWatcher callbacks run on worker threads; the timer consumes the
@@ -130,6 +152,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 UpdateTrayIcon();
                 ReplaceContextMenu();
             }
+            RefreshGamingModesInBackground();
             var changes = (BluetoothDeviceChangeKind)Interlocked.Exchange(ref _pendingDeviceChanges, 0);
             _deviceChangeRefreshPending |= changes != BluetoothDeviceChangeKind.None;
             _connectionRefreshPending |= (changes & BluetoothDeviceChangeKind.Connected) ==
@@ -176,6 +199,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SetTrayText(AppText.Get("Refreshing"));
             var boundary = Interlocked.Read(ref _sessionBoundary);
             var start = DateTimeOffset.UtcNow;
+            UpdatePanel();
             var result = await _bluetoothService.ScanAsync(refreshGattBattery);
             if (_isExiting)
             {
@@ -229,8 +253,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _availability = result.Availability;
             _lastErrorMessage = result.ErrorMessage;
             _lastUpdated = DateTime.Now;
+            _devicesChanged?.Invoke();
 
             ShowConnectionNotifications();
+            RefreshGamingModesInBackground();
 
             UpdateTrayIcon();
             ReplaceContextMenu();
@@ -246,6 +272,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         finally
         {
             _refreshLock.Release();
+            UpdatePanel();
             if (_isExiting)
             {
                 _bluetoothService.Dispose();
@@ -254,15 +281,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    private bool QuietMode => _settings.QuietFullscreen && DesktopNotificationService.IsFullscreenOrPresenting();
+
     private void ShowConnectionNotifications()
     {
         var changes = _connectionTracker.Observe(_availability == BluetoothAvailability.Available ? _devices : [], _availability);
-        if (!_settings.ConnectionNotifications) return;
+        if (!_settings.ConnectionNotifications || _flyout is { Visible: true } || QuietMode) return;
         foreach (var change in changes)
         {
             if (GetDevicePreferences(change.Device).IsHidden) continue;
             _connectionNotifications.Show(new ConnectionNotification(GetDeviceKey(change.Device),
-                GetDisplayName(change.Device), change.IsConnected, IsCurrent(change.Device) ? change.Device.BatteryPercent : null));
+                GetDisplayName(change.Device), change.IsConnected, IsCurrent(change.Device) ? change.Device.BatteryPercent : null,
+                BatteryFlyout.DeviceGlyph(change.Device), IsCurrent(change.Device) ? change.Device.Components : null));
         }
     }
 
@@ -271,7 +301,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var device = GetVisibleDevices().FirstOrDefault(item => item.IsConnected is true);
         _connectionNotifications.Show(new ConnectionNotification("preview",
             device is null ? AppText.Get("PreviewDevice") : GetDisplayName(device), connected,
-            device is null ? 76 : device.BatteryPercent));
+            device is null ? 76 : device.BatteryPercent, device is null ? "\uE7F6" : BatteryFlyout.DeviceGlyph(device),
+            device is null ? new BatteryComponents(82, 76, 91) : device.Components));
     }
 
     private ContextMenuStrip BuildContextMenu()
@@ -295,9 +326,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
 
         var visibleDevices = GetVisibleDevices();
+        var devicesMenu = new ToolStripMenuItem(AppText.Get("Devices"));
         if (visibleDevices.Count == 0)
         {
-            menu.Items.Add(new ToolStripMenuItem(
+            devicesMenu.DropDownItems.Add(new ToolStripMenuItem(
                 _devices.Count == 0 ? GetEmptyStateText() : AppText.Get("AllDevicesHidden"))
             {
                 Enabled = false
@@ -311,55 +343,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     AppText.Get("BluetoothError"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
-                menu.Items.Add(detailsItem);
+                devicesMenu.DropDownItems.Add(detailsItem);
             }
         }
         else
         {
             foreach (var device in visibleDevices)
             {
-                menu.Items.Add(BuildDeviceMenuItem(device));
+                devicesMenu.DropDownItems.Add(BuildDeviceMenuItem(device));
             }
         }
 
         var hiddenDevicesMenu = BuildHiddenDevicesMenu();
         if (hiddenDevicesMenu is not null)
         {
-            menu.Items.Add(hiddenDevicesMenu);
+            devicesMenu.DropDownItems.Add(hiddenDevicesMenu);
         }
 
-        menu.Items.Add(new ToolStripSeparator());
-
-        var refreshItem = new ToolStripMenuItem(AppText.Get("RefreshNow"));
-        refreshItem.Click += async (_, _) => await RefreshAsync(refreshGattBattery: true);
-        menu.Items.Add(refreshItem);
-
-        var bluetoothSettingsItem = new ToolStripMenuItem(AppText.Get("BluetoothSettings"));
-        bluetoothSettingsItem.Click += (_, _) => OpenBluetoothSettings();
-        menu.Items.Add(bluetoothSettingsItem);
-
-        var lowLatencyItem = new ToolStripMenuItem(AppText.Get("LowLatencyMenu"))
-        {
-            ToolTipText = AppText.Get("LowLatencyTooltip")
-        };
-        lowLatencyItem.Click += (_, _) => ShowLowLatencyModeHelp();
-        menu.Items.Add(lowLatencyItem);
-
-        menu.Items.Add(BuildLanguageMenu());
-        menu.Items.Add(BuildRefreshIntervalMenu());
-        var sourceMenu = new ToolStripMenuItem(AppText.Get("TraySource"));
-        AddSource(null, AppText.Get("TrayMinimum"));
-        foreach (var candidate in _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon))
-            AddSource(GetDeviceKey(candidate), GetDisplayName(candidate));
-        void AddSource(string? key, string caption)
-        {
-            var item = new ToolStripMenuItem(caption) { Checked = !_settings.SeparateTrayIcons && !_settings.TraySelectionMissing && StringComparer.OrdinalIgnoreCase.Equals(key, _settings.SelectedTrayDevice) };
-            item.Click += (_, _) => { _settings.SeparateTrayIcons = false; _settings.SelectedTrayDevice = key; _settings.TraySelectionMissing = false; SaveDeviceSettings(); };
-            sourceMenu.DropDownItems.Add(item);
-        }
-        var separate = new ToolStripMenuItem(AppText.Get("SeparateIcons")) { Checked = _settings.SeparateTrayIcons };
-        separate.Click += (_, _) => { _settings.SeparateTrayIcons = !_settings.SeparateTrayIcons; SaveDeviceSettings(); };
-        sourceMenu.DropDownItems.Add(separate);
         var choices = new ToolStripMenuItem(AppText.Get("ChooseTrayDevices"));
         var keys = _devices.Select(GetDeviceKey).Concat(_settings.TrayDeviceKeys).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var key in keys)
@@ -378,90 +378,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
             };
             choices.DropDownItems.Add(choice);
         }
-        sourceMenu.DropDownItems.Add(choices);
-        menu.Items.Add(sourceMenu);
-        menu.Items.Add(BuildTrayIconStyleMenu());
-        menu.Items.Add(BuildLowBatteryThresholdMenu());
+        if (choices.DropDownItems.Count > 0)
+        {
+            devicesMenu.DropDownItems.Add(new ToolStripSeparator());
+            devicesMenu.DropDownItems.Add(choices);
+        }
+        menu.Items.Add(devicesMenu);
 
-        var notificationsItem = new ToolStripMenuItem(AppText.Get("LowBatteryNotifications"))
-        {
-            CheckOnClick = true,
-            Checked = _settings.LowBatteryNotifications
-        };
-        notificationsItem.CheckedChanged += (_, _) =>
-        {
-            _settings.LowBatteryNotifications = notificationsItem.Checked;
-            if (!notificationsItem.Checked)
-            {
-                _lowBatteryNotifications.Clear();
-            }
-            _settingsStore.Save(_settings);
-        };
-        menu.Items.Add(notificationsItem);
+        var refreshItem = new ToolStripMenuItem(AppText.Get("RefreshNow"));
+        refreshItem.Click += async (_, _) => await RefreshAsync(refreshGattBattery: true);
+        menu.Items.Add(refreshItem);
 
-        var connectionMenu = new ToolStripMenuItem(AppText.Get("DeviceConnections"));
-        var connectionNotificationsItem = new ToolStripMenuItem(AppText.Get("ShowAnimation"))
-        {
-            CheckOnClick = true,
-            Checked = _settings.ConnectionNotifications
-        };
-        connectionNotificationsItem.CheckedChanged += (_, _) =>
-        {
-            _settings.ConnectionNotifications = connectionNotificationsItem.Checked;
-            if (!_settings.ConnectionNotifications) _connectionNotifications.Clear();
-            _settingsStore.Save(_settings);
-        };
-        connectionMenu.DropDownItems.Add(connectionNotificationsItem);
-        var previewConnectionItem = new ToolStripMenuItem(AppText.Get("PreviewConnection"));
-        previewConnectionItem.Click += (_, _) => ShowConnectionPreview(true);
-        connectionMenu.DropDownItems.Add(previewConnectionItem);
-        var previewDisconnectionItem = new ToolStripMenuItem(AppText.Get("PreviewDisconnection"));
-        previewDisconnectionItem.Click += (_, _) => ShowConnectionPreview(false);
-        connectionMenu.DropDownItems.Add(previewDisconnectionItem);
-        menu.Items.Add(connectionMenu);
+        var bluetoothSettingsItem = new ToolStripMenuItem(AppText.Get("BluetoothSettings"));
+        bluetoothSettingsItem.Click += (_, _) => OpenBluetoothSettings();
+        menu.Items.Add(bluetoothSettingsItem);
 
-        var autoStartItem = new ToolStripMenuItem(AppText.Get("StartWithWindows"))
-        {
-            CheckOnClick = true,
-            Checked = AutoStartManager.IsEnabled
-        };
-        var isRevertingAutoStart = false;
-        autoStartItem.CheckedChanged += (_, _) =>
-        {
-            if (isRevertingAutoStart)
-            {
-                return;
-            }
-
-            try
-            {
-                AutoStartManager.SetEnabled(autoStartItem.Checked);
-            }
-            catch (Exception ex)
-            {
-                isRevertingAutoStart = true;
-                autoStartItem.Checked = !autoStartItem.Checked;
-                isRevertingAutoStart = false;
-                MessageBox.Show(
-                    AppText.Format("AutoStartError", ex.Message),
-                    "BT Charge Indicator",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        };
-        menu.Items.Add(autoStartItem);
-
-        var automaticUpdatesItem = new ToolStripMenuItem(AppText.Get("AutomaticUpdates"))
-        {
-            CheckOnClick = true,
-            Checked = _settings.CheckForUpdatesAutomatically
-        };
-        automaticUpdatesItem.CheckedChanged += (_, _) =>
-        {
-            _settings.CheckForUpdatesAutomatically = automaticUpdatesItem.Checked;
-            _settingsStore.Save(_settings);
-        };
-        menu.Items.Add(automaticUpdatesItem);
+        var settingsItem = new ToolStripMenuItem(AppText.Get("AppSettings") + "…");
+        settingsItem.Click += (_, _) => ShowSettings();
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new ToolStripSeparator());
 
         var updateItem = new ToolStripMenuItem(
             _availableRelease is null
@@ -499,19 +434,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         return menu;
     }
 
+    private string StatusText() => _availability switch
+    {
+        BluetoothAvailability.TurnedOff => AppText.Get("BluetoothOff"),
+        BluetoothAvailability.NotFound => AppText.Get("AdapterNotFound"),
+        BluetoothAvailability.AccessDenied => AppText.Get("BluetoothAccessDenied"),
+        BluetoothAvailability.Error => AppText.Get("DataUnavailable"),
+        _ when _lastUpdated.HasValue => AppText.Format("UpdatedAt", _lastUpdated),
+        _ => AppText.Get("ReadingData")
+    };
+
     private ToolStripMenuItem BuildStatusItem()
     {
-        var status = _availability switch
-        {
-            BluetoothAvailability.TurnedOff => AppText.Get("BluetoothOff"),
-            BluetoothAvailability.NotFound => AppText.Get("AdapterNotFound"),
-            BluetoothAvailability.AccessDenied => AppText.Get("BluetoothAccessDenied"),
-            BluetoothAvailability.Error => AppText.Get("DataUnavailable"),
-            _ when _lastUpdated.HasValue => AppText.Format("UpdatedAt", _lastUpdated),
-            _ => AppText.Get("ReadingData")
-        };
-
-        return new ToolStripMenuItem(status)
+        return new ToolStripMenuItem(StatusText())
         {
             Enabled = false,
             ToolTipText = _lastErrorMessage ?? string.Empty
@@ -539,24 +474,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         diagnosticsItem.Click += async (_, _) => await ShowDeviceDiagnosticsAsync(device);
         item.DropDownItems.Add(diagnosticsItem);
 
-        var renameItem = new ToolStripMenuItem(AppText.Get("Rename"));
-        renameItem.Click += (_, _) =>
+        if (BluetoothBatteryService.CanControlLowLatency(device))
         {
-            var value = TextPrompt.Show(
-                AppText.Get("DeviceName"),
-                AppText.Get("RenamePrompt"),
-                preferences.CustomName ?? device.Name);
-            if (value is null)
-            {
-                return;
-            }
+            AddGamingModeItems(item, device);
+        }
 
-            preferences.CustomName = string.IsNullOrWhiteSpace(value) ||
-                                     string.Equals(value, device.Name, StringComparison.CurrentCulture)
-                ? null
-                : value;
-            SaveDeviceSettings();
-        };
+        var renameItem = new ToolStripMenuItem(AppText.Get("Rename"));
+        renameItem.Click += (_, _) => RenameDevice(device);
         item.DropDownItems.Add(renameItem);
         item.DropDownItems.Add(new ToolStripSeparator());
 
@@ -618,6 +542,229 @@ internal sealed class TrayApplicationContext : ApplicationContext
         return item;
     }
 
+    private void RenameDevice(BluetoothBatteryDevice device)
+    {
+        var preferences = GetDevicePreferences(device);
+        var value = TextPrompt.Show(
+            AppText.Get("DeviceName"),
+            AppText.Get("RenamePrompt"),
+            preferences.CustomName ?? device.Name);
+        if (value is null)
+        {
+            return;
+        }
+
+        preferences.CustomName = string.IsNullOrWhiteSpace(value) ||
+                                 string.Equals(value, device.Name, StringComparison.CurrentCulture)
+            ? null
+            : value;
+        SaveDeviceSettings();
+    }
+
+    private ToolStripMenuItem BuildGamingModeToggle(BluetoothBatteryDevice device)
+    {
+        var key = GetDeviceKey(device);
+        var item = new ToolStripMenuItem();
+        void Update()
+        {
+            if (_isExiting || item.IsDisposed) return;
+            var connected = IsGamingDeviceConnected(key);
+            _gamingModes.TryGetValue(key, out var mode);
+            var changing = _gamingModeRequested.TryGetValue(key, out var requested);
+            var state = AppText.Get(!connected ? "GamingModeShortDisconnected" : changing ?
+                requested ? "GamingModeEnabling" : "GamingModeDisabling" :
+                mode?.Enabled switch { true => "GamingModeShortOn", false => "GamingModeShortOff", _ => "GamingModeShortUnknown" });
+            item.Text = AppText.Format("GamingModeInline", state);
+            item.Checked = connected && mode?.Enabled is true;
+            // A background read never blocks a click. The click cancels it and
+            // queues a write with its own fresh preflight and verified readback.
+            item.Enabled = connected && !changing;
+            item.ToolTipText = mode?.Enabled.HasValue is true ? AppText.Get("GamingModeCachedHelp") :
+                AppText.Get("GamingModeUnavailableHelp");
+        }
+        item.Tag = new GamingModeMenuBinding(key, Update);
+        item.Click += async (_, _) => await RequestGamingModeAsync(device);
+        Update();
+        return item;
+    }
+
+    private void AddGamingModeItems(ToolStripMenuItem parent, BluetoothBatteryDevice device)
+    {
+        var key = GetDeviceKey(device);
+        var preferences = GetDevicePreferences(device);
+        parent.DropDownItems.Add(BuildGamingModeToggle(device));
+        var automatic = new ToolStripMenuItem(AppText.Get("GamingModeAuto"));
+        void Update()
+        {
+            if (_isExiting || automatic.IsDisposed) return;
+            automatic.Checked = preferences.EnableGamingModeOnConnect;
+            automatic.Enabled = !_gamingModeRequested.ContainsKey(key);
+        }
+        automatic.Tag = new GamingModeMenuBinding(key, Update);
+        automatic.Click += async (_, _) =>
+        {
+            preferences.EnableGamingModeOnConnect = !preferences.EnableGamingModeOnConnect;
+            _settingsStore.Save(_settings);
+            UpdateGamingModeMenuItems(key);
+            if (preferences.EnableGamingModeOnConnect && IsGamingDeviceConnected(key))
+            {
+                _gamingModeRestoreAttempted.Add(key);
+                await RequestGamingModeAsync(device, true);
+            }
+        };
+        parent.DropDownItems.Add(automatic);
+        var refresh = new ToolStripMenuItem(AppText.Get("GamingModeRefresh"));
+        void UpdateRefresh()
+        {
+            if (!_isExiting && !refresh.IsDisposed)
+                refresh.Enabled = IsGamingDeviceConnected(key) && !_gamingModeTasks.ContainsKey(key) &&
+                                  !_gamingModeRequested.ContainsKey(key);
+        }
+        refresh.Tag = new GamingModeMenuBinding(key, UpdateRefresh);
+        refresh.Click += async (_, _) => await RunGamingModeAsync(device);
+        parent.DropDownItems.Add(refresh);
+        parent.DropDownItems.Add(new ToolStripSeparator());
+        Update();
+        UpdateRefresh();
+    }
+
+    private bool IsGamingDeviceConnected(string key) => _devices.Any(device =>
+        GetDeviceKey(device).Equals(key, StringComparison.OrdinalIgnoreCase) && device.IsConnected is true);
+
+    private void UpdateGamingModeMenuItems(string? key = null)
+    {
+        if (_isExiting || _notifyIcon.ContextMenuStrip is not { IsDisposed: false } menu) return;
+        void Visit(ToolStripItemCollection items)
+        {
+            foreach (ToolStripItem item in items)
+            {
+                if (item.Tag is GamingModeMenuBinding binding &&
+                    (key is null || binding.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+                    binding.Update();
+                if (item is ToolStripMenuItem parent) Visit(parent.DropDownItems);
+            }
+        }
+        Visit(menu.Items);
+        if (key is not null) UpdatePanel();
+    }
+
+    private async Task RequestGamingModeAsync(BluetoothBatteryDevice device, bool? requestedMode = null, bool notify = true)
+    {
+        var key = GetDeviceKey(device);
+        if (_isExiting || !IsGamingDeviceConnected(key) || _gamingModeRequested.ContainsKey(key)) return;
+        _gamingModes.TryGetValue(key, out var mode);
+        var target = requestedMode ?? (mode?.Enabled is not true);
+        _gamingModeRequested[key] = target;
+        UpdateGamingModeMenuItems(key);
+        try
+        {
+            if (_gamingModeTasks.TryGetValue(key, out var pending))
+            {
+                // Give an explicit click priority over a periodic read.
+                if (_gamingModeOperations.TryGetValue(key, out var operation)) operation.Cancel();
+                await pending;
+            }
+            if (!_isExiting && IsGamingDeviceConnected(key))
+                await RunGamingModeAsync(device, target, notify);
+        }
+        finally
+        {
+            _gamingModeRequested.Remove(key);
+            UpdateGamingModeMenuItems(key);
+        }
+    }
+
+    private Task RunGamingModeAsync(BluetoothBatteryDevice device, bool? requestedMode = null, bool notify = false)
+    {
+        var key = GetDeviceKey(device);
+        if (_isExiting || !IsGamingDeviceConnected(key)) return Task.CompletedTask;
+        if (_gamingModeTasks.TryGetValue(key, out var existing)) return existing;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_gamingModeCancellation.Token);
+        _gamingModeOperations[key] = cancellation;
+        _gamingModeTasks[key] = completion.Task;
+        UpdateGamingModeMenuItems(key);
+        var epoch = _gamingModeConnectionEpoch.GetValueOrDefault(key);
+        _ = ExecuteGamingModeAsync();
+        return completion.Task;
+
+        async Task ExecuteGamingModeAsync()
+        {
+            try
+            {
+                var result = await _bluetoothService.GetLowLatencyModeAsync(device, requestedMode, cancellation.Token);
+                if (_isExiting || !IsGamingDeviceConnected(key) ||
+                    _gamingModeConnectionEpoch.GetValueOrDefault(key) != epoch) return;
+                _gamingModes[key] = result;
+                _gamingModeCheckedAt[key] = DateTimeOffset.UtcNow;
+                UpdateGamingModeMenuItems(key);
+                if (notify && requestedMode.HasValue)
+                {
+                    if (result.Verified && result.Enabled.HasValue)
+                    {
+                        _notifyIcon.ShowBalloonTip(3000,
+                            AppText.Get(result.Enabled.Value ? "GamingModeOn" : "GamingModeOff"),
+                            AppText.Format("GamingModeConfirmed", GetDisplayName(device)), ToolTipIcon.Info);
+                    }
+                    else
+                    {
+                        MessageBox.Show(AppText.Format("GamingModeFailed", GetDisplayName(device)),
+                            AppText.Get("GamingMode"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Gaming mode operation failed.", ex);
+            }
+            finally
+            {
+                _gamingModeOperations.Remove(key);
+                _gamingModeTasks.Remove(key);
+                cancellation.Dispose();
+                UpdateGamingModeMenuItems(key);
+                completion.SetResult();
+            }
+        }
+    }
+
+    private void RefreshGamingModesInBackground()
+    {
+        if (_isExiting || _availability is not (BluetoothAvailability.Available or BluetoothAvailability.TurnedOff or BluetoothAvailability.NotFound)) return;
+        var connected = _devices.Where(device => device.IsConnected is true)
+            .Select(GetDeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknown = _devices.Where(device => device.IsConnected is null)
+            .Select(GetDeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        connected.UnionWith(_gamingModeConnected.Where(unknown.Contains));
+        foreach (var key in _gamingModeConnected.Except(connected).ToArray())
+        {
+            _gamingModeConnectionEpoch[key] = _gamingModeConnectionEpoch.GetValueOrDefault(key) + 1;
+            _gamingModes.Remove(key);
+            _gamingModeCheckedAt.Remove(key);
+            _gamingModeRestoreAttempted.Remove(key);
+            if (_gamingModeOperations.TryGetValue(key, out var operation)) operation.Cancel();
+        }
+        foreach (var key in connected.Except(_gamingModeConnected))
+            _gamingModeConnectionEpoch[key] = _gamingModeConnectionEpoch.GetValueOrDefault(key) + 1;
+        _gamingModeConnected = connected;
+
+        foreach (var device in GetVisibleDevices().Where(device => device.IsConnected is true &&
+                     BluetoothBatteryService.CanControlLowLatency(device)))
+        {
+            var key = GetDeviceKey(device);
+            if (_gamingModeTasks.ContainsKey(key) || _gamingModeRequested.ContainsKey(key)) continue;
+            if (GetDevicePreferences(device).EnableGamingModeOnConnect && _gamingModeRestoreAttempted.Add(key))
+                _ = RequestGamingModeAsync(device, true, notify: false);
+            else if (!_gamingModeCheckedAt.TryGetValue(key, out var checkedAt) ||
+                     DateTimeOffset.UtcNow - checkedAt >= TimeSpan.FromSeconds(30))
+                _ = RunGamingModeAsync(device);
+        }
+        UpdateGamingModeMenuItems();
+    }
+
+    private sealed record GamingModeMenuBinding(string Key, Action Update);
+
     private ToolStripMenuItem? BuildHiddenDevicesMenu()
     {
         var hidden = _settings.Devices
@@ -646,140 +793,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         return menu;
     }
 
-    private ToolStripMenuItem BuildLanguageMenu()
-    {
-        var menu = new ToolStripMenuItem(AppText.Get("Language"));
-        foreach (var (language, key) in new[]
-                 {
-                     (AppLanguage.Auto, "LanguageAuto"),
-                     (AppLanguage.Russian, "LanguageRussian"),
-                     (AppLanguage.English, "LanguageEnglish")
-                 })
-        {
-            var item = new ToolStripMenuItem(AppText.Get(key))
-            {
-                Checked = _settings.Language == language
-            };
-            item.Click += (_, _) =>
-            {
-                _settings.Language = language;
-                _settingsStore.Save(_settings);
-                AppText.Apply(language);
-                UpdateTrayIcon();
-                ReplaceContextMenu();
-                _connectionNotifications.RefreshLanguage();
-            };
-            menu.DropDownItems.Add(item);
-        }
-        return menu;
-    }
-
-    private ToolStripMenuItem BuildLowBatteryThresholdMenu()
-    {
-        var menu = new ToolStripMenuItem(AppText.Format("LowBatteryThreshold", _settings.LowBatteryThreshold));
-        foreach (var threshold in new[] { 10, 15, 20, 25, 30, 40, 50 })
-        {
-            var item = new ToolStripMenuItem($"{threshold}%")
-            {
-                Checked = _settings.LowBatteryThreshold == threshold
-            };
-            item.Click += (_, _) =>
-            {
-                _settings.LowBatteryThreshold = threshold;
-                _settingsStore.Save(_settings);
-                _lowBatteryNotifications.Clear();
-                UpdateTrayIcon();
-                ReplaceContextMenu();
-            };
-            menu.DropDownItems.Add(item);
-        }
-
-        return menu;
-    }
-
-    private ToolStripMenuItem BuildRefreshIntervalMenu()
-    {
-        var intervalMenu = new ToolStripMenuItem(AppText.Get("RefreshInterval"));
-        AddIntervalItem(intervalMenu, AppText.Get("Seconds30"), 30);
-        AddIntervalItem(intervalMenu, AppText.Get("Minute1"), 60);
-        AddIntervalItem(intervalMenu, AppText.Get("Minutes5"), 300);
-        return intervalMenu;
-    }
-
-    private void AddIntervalItem(ToolStripMenuItem parent, string text, int seconds)
-    {
-        var item = new ToolStripMenuItem(text)
-        {
-            Checked = _settings.RefreshIntervalSeconds == seconds
-        };
-        item.Click += (_, _) =>
-        {
-            _settings.RefreshIntervalSeconds = seconds;
-            _settingsStore.Save(_settings);
-            _refreshTimer.Interval = seconds * 1000;
-            ReplaceContextMenu();
-        };
-        parent.DropDownItems.Add(item);
-    }
-
-    private ToolStripMenuItem BuildTrayIconStyleMenu()
-    {
-        var styleMenu = new ToolStripMenuItem(AppText.Get("TrayIconStyle"));
-        if (styleMenu.DropDown is ToolStripDropDownMenu dropDown)
-        {
-            dropDown.ShowImageMargin = true;
-            dropDown.ShowCheckMargin = true;
-            dropDown.ImageScalingSize = new Size(20, 20);
-        }
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StylePercentage"), TrayIconStyle.Percentage);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleBattery"), TrayIconStyle.Battery);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleRing"), TrayIconStyle.Ring);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleSegmentedRing"), TrayIconStyle.SegmentedRing);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleBars"), TrayIconStyle.Bars);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleVerticalBattery"), TrayIconStyle.VerticalBattery);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleMinimal"), TrayIconStyle.Minimal);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleCapsule"), TrayIconStyle.Capsule);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleGradient"), TrayIconStyle.Gradient);
-        AddTrayIconStyleItem(styleMenu, AppText.Get("StyleGauge"), TrayIconStyle.Gauge);
-        return styleMenu;
-    }
-
-    private void AddTrayIconStyleItem(ToolStripMenuItem parent, string text, TrayIconStyle style)
-    {
-        var key = (style, _settings.LowBatteryThreshold);
-        if (!_trayIconPreviews.TryGetValue(key, out var preview))
-        {
-            preview = TrayIconRenderer.CreateBitmap(73, style, _settings.LowBatteryThreshold);
-            _trayIconPreviews.Add(key, preview);
-        }
-        var item = new ToolStripMenuItem(text)
-        {
-            Checked = _settings.IconStyle == style,
-            Image = preview
-        };
-        item.Click += (_, _) =>
-        {
-            _settings.IconStyle = style;
-            _settingsStore.Save(_settings);
-            UpdateTrayIcon();
-            ReplaceContextMenu();
-        };
-        parent.DropDownItems.Add(item);
-    }
-
     private void ReplaceContextMenu()
     {
-        var previous = _notifyIcon.ContextMenuStrip;
-        _notifyIcon.ContextMenuStrip = BuildContextMenu();
-        foreach (var extra in _extraIcons) extra.Tray.ContextMenuStrip = _notifyIcon.ContextMenuStrip;
-        previous?.Dispose();
-        // Release outdated previews only after the menu using them is disposed.
-        foreach (var key in _trayIconPreviews.Keys
-                     .Where(key => key.Threshold != _settings.LowBatteryThreshold).ToArray())
-        {
-            _trayIconPreviews[key].Dispose();
-            _trayIconPreviews.Remove(key);
-        }
+        if (_isExiting) return;
+        _trayMenu.RequestRebuild();
+        UpdatePanel();
+        UpdateGamingModeMenuItems();
     }
 
     private void UpdateTrayIcon()
@@ -798,11 +817,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private IEnumerable<BluetoothBatteryDevice> SeparateDevices()
     {
         if (!_settings.SeparateTrayIcons || _availability != BluetoothAvailability.Available) yield break;
+        if (_settings.TrayDeviceKeys.Count == 0)
+        {
+            foreach (var d in _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon)
+                .Select(ForTray).OfType<BluetoothBatteryDevice>().Take(3)) yield return d;
+            yield break;
+        }
         foreach (var key in _settings.TrayDeviceKeys)
         {
             var d = _devices.FirstOrDefault(d => d.IsConnected == true &&
                 StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
-            if (d is not null) yield return d;
+            if (d is not null) yield return ForTray(d) ?? d with { BatteryPercent = null };
         }
     }
 
@@ -836,8 +861,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (i == _extraIcons.Count)
             {
                 var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };
-                tray.MouseClick += NotifyIcon_MouseClick;
-                tray.DoubleClick += (_, _) => OpenBluetoothSettings();
+                BindTrayClicks(tray);
                 _extraIcons.Add((tray, image));
             }
             else
@@ -882,20 +906,27 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private string DeviceToolTip(BluetoothBatteryDevice d)
     {
-        var status = IsCurrent(d) ? AppText.Get("CurrentReading") :
-            d.BatteryPercent.HasValue ? AppText.Get("LastKnown") : AppText.Get("NoData");
+        var status = !d.BatteryPercent.HasValue ? AppText.Get("NoData") :
+            IsCurrent(d) ? AppText.Get("CurrentReading") : AppText.Get("LastKnown");
         var value = d.BatteryPercent.HasValue ? $" {d.BatteryPercent}%" : "";
-        return $"{status}{value} · {GetDisplayName(d)}";
+        var part = TrayCharge.FromDevice(d, _settings.IncludeCaseInTray)?.Component;
+        var component = part is null ? "" : " · " + AppText.Get(part);
+        return $"{status}{value}{component} · {GetDisplayName(d)}";
     }
+
+    private BluetoothBatteryDevice? ForTray(BluetoothBatteryDevice device) =>
+        TrayCharge.FromDevice(device, _settings.IncludeCaseInTray) is { } reading
+            ? device with { BatteryPercent = reading.Percent } : null;
 
     private BluetoothBatteryDevice? TrayDevice()
     {
         if (_settings.SeparateTrayIcons) return SeparateDevices().FirstOrDefault();
-        if (_settings.TraySelectionMissing || _availability != BluetoothAvailability.Available) return null;
-        var eligible = _devices.Where(d => d.IsConnected == true && d.BatteryPercent.HasValue &&
-            GetDevicePreferences(d).IncludeInTrayIcon);
-        return BatteryHistory.Select(eligible.Where(IsCurrent), _settings.SelectedTrayDevice, GetDeviceKey)
-            ?? BatteryHistory.Select(eligible, _settings.SelectedTrayDevice, GetDeviceKey);
+        if (_availability != BluetoothAvailability.Available) return null;
+        var eligible = _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon).ToArray();
+        bool Preferred(BluetoothBatteryDevice d) => !_settings.TraySelectionMissing &&
+            StringComparer.OrdinalIgnoreCase.Equals(GetDeviceKey(d), _settings.SelectedTrayDevice);
+        var reading = TrayCharge.Select(eligible, _settings.IncludeCaseInTray, Preferred, IsCurrent);
+        return reading is null ? null : reading.Device with { BatteryPercent = reading.Percent };
     }
 
     private string ReadingStatus(BluetoothBatteryDevice d) =>
@@ -971,19 +1002,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         return parts.Count == 0 ? string.Empty : $"  [{string.Join(" · ", parts)}]";
-    }
-
-    private static string FormatBatterySummary(BluetoothBatteryDevice device)
-    {
-        if (device.Components is null)
-        {
-            return device.BatteryPercent is int percentage ? $"{percentage}%" : AppText.Get("NoData");
-        }
-
-        var formatted = FormatBatteryComponents(device.Components).Trim();
-        return formatted.Length >= 2 && formatted[0] == '[' && formatted[^1] == ']'
-            ? formatted[1..^1]
-            : formatted;
     }
 
     private void SaveDeviceSettings(bool updateIcon = true)
@@ -1142,6 +1160,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             false => "○",
             null => "◌"
         };
+        if (device.IsConnected == false) return $"{connection}  {GetDisplayName(device)}";
         var battery = device.BatteryPercent is int percent ? $"{percent,3}%" : "  — ";
         var components = FormatBatteryComponents(device.Components);
         return $"{connection}  {battery}   {GetDisplayName(device)}{components} · {ReadingStatus(device)}";
@@ -1181,7 +1200,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         // Re-evaluate after the final connection card closes. Do not mark devices
         // as notified while waiting: they may disconnect, recover, or be muted.
-        if (!_settings.LowBatteryNotifications || _connectionNotifications.IsBusy)
+        if (!_settings.LowBatteryNotifications || _connectionNotifications.IsBusy || QuietMode)
         {
             return;
         }
@@ -1200,7 +1219,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 details,
                 AppText.Get("OpenBluetooth"),
                 "ms-settings:bluetooth",
-                allowSnooze: true))
+                allowSnooze: true, silent: !_settings.BatterySound))
         {
             _notifyIcon.ShowBalloonTip(
                 5000,
@@ -1210,22 +1229,43 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    private PanelState GetPanelState()
+    {
+        var devices = (_availability == BluetoothAvailability.Available ? GetVisibleDevices() : []).Select(device =>
+        {
+            var key = GetDeviceKey(device);
+            return new PanelDevice(device, GetDisplayName(device), device.IsConnected == true &&
+                BluetoothBatteryService.CanControlLowLatency(device), _gamingModes.GetValueOrDefault(key)?.Enabled,
+                _gamingModeRequested.TryGetValue(key, out var requested) ? requested : null,
+                GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold),
+                device.BatteryPercent.HasValue && !IsCurrent(device));
+        }).ToArray();
+        var empty = !_lastUpdated.HasValue ? AppText.Get("ReadingData") :
+            _availability != BluetoothAvailability.Available || _devices.Count == 0 ? GetEmptyStateText() :
+            devices.Length == 0 ? AppText.Get("AllDevicesHidden") : AppText.Get("NoConnected");
+        return new PanelState(devices, empty, StatusText(), _refreshLock.CurrentCount == 0,
+            _settings.LowBatteryThreshold, _settings.PanelTheme);
+    }
+
+    private void UpdatePanel()
+    {
+        if (!_isExiting && _flyout is { Visible: true }) _flyout.UpdateState(GetPanelState());
+    }
+
     private void NotifyIcon_MouseClick(object? sender, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left)
-        {
-            return;
-        }
+        if (e.Button != MouseButtons.Left || _isExiting) return;
+        if (_flyout is { Visible: true }) { _flyout.Hide(); return; }
+        ShowPanel(Cursor.Position);
+    }
 
-        var visibleDevices = GetVisibleDevices();
-        var text = visibleDevices.Count == 0
-            ? GetEmptyStateText()
-            : string.Join(
-                Environment.NewLine,
-                visibleDevices.Take(5).Select(device =>
-                    $"{GetDisplayName(device)}: {FormatBatterySummary(device)} · {ReadingStatus(device)}"));
-
-        _notifyIcon.ShowBalloonTip(4000, "BT Charge Indicator", text, ToolTipIcon.Info);
+    private void ShowPanel(Point anchor)
+    {
+        _connectionNotifications.Clear();
+        if (_flyout is null || _flyout.IsDisposed)
+            _flyout = new BatteryFlyout(ShowSettings, () => _ = RefreshAsync(true),
+                OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device));
+        _flyout.Present(GetPanelState(), anchor);
     }
 
     private string FormatLowBatteryDevice(BluetoothBatteryDevice device)
@@ -1290,6 +1330,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _isExiting = true;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
+        _gamingModeCancellation.Cancel();
         _refreshTimer.Stop();
         _deviceChangeTimer.Stop();
         _deviceWatcher.Changed -= DeviceWatcher_Changed;
@@ -1299,13 +1340,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _connectionNotifications.Dispose();
         while (_extraIcons.Count > 0) RemoveLastExtra();
         _notifyIcon.Visible = false;
-        _notifyIcon.ContextMenuStrip?.Dispose();
+        _notifyIcon.ContextMenuStrip = null;
+        _trayMenu.Dispose();
         _notifyIcon.Dispose();
-        foreach (var preview in _trayIconPreviews.Values)
-        {
-            preview.Dispose();
-        }
-        _trayIconPreviews.Clear();
+        _flyout?.Dispose();
+        _preferences?.Dispose();
         _appLogo.Dispose();
         _currentIcon?.Dispose();
         _refreshTimer.Dispose();

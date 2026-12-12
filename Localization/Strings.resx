@@ -446,7 +446,7 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="PanelPreview" xml:space="preserve"><value>Preview panel</value></data>
   <data name="ConnectionCards" xml:space="preserve"><value>Connection and disconnection cards</value></data>
   <data name="QuietFullscreen" xml:space="preserve"><value>Mute alerts during fullscreen games and presentations</value></data>
-  <data name="BatterySound" xml:space="preserve"><value>Low battery notification sound</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Battery notification sound</value></data>
   <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="Level" xml:space="preserve"><value>Battery</value></data>
   <data name="Forecast" xml:space="preserve"><value>Estimated time remaining</value></data>
@@ -470,4 +470,6 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ColorMedium" xml:space="preserve"><value>Medium</value></data>
   <data name="ColorHigh" xml:space="preserve"><value>High</value></data>
   <data name="ResetColors" xml:space="preserve"><value>Reset</value></data>
+  <data name="FullChargeNotifications" xml:space="preserve"><value>Notify when charge reaches 100%</value></data>
+  <data name="FullChargeTitle" xml:space="preserve"><value>Fully charged</value></data>
 </root>

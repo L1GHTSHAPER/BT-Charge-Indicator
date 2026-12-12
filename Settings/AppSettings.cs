@@ -17,6 +17,8 @@ internal sealed class AppSettings
 
     public bool LowBatteryNotifications { get; set; } = true;
 
+    public bool FullChargeNotifications { get; set; }
+
     public bool ConnectionNotifications { get; set; } = true;
 
     public TrayIconStyle IconStyle { get; set; } = TrayIconStyle.Percentage;

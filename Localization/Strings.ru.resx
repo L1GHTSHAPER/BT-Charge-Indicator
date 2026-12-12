@@ -446,7 +446,7 @@ Windows: {1}
   <data name="PanelPreview" xml:space="preserve"><value>Предпросмотр панели</value></data>
   <data name="ConnectionCards" xml:space="preserve"><value>Карточки подключения и отключения</value></data>
   <data name="QuietFullscreen" xml:space="preserve"><value>Не беспокоить в полноэкранных играх и презентациях</value></data>
-  <data name="BatterySound" xml:space="preserve"><value>Звук уведомления о низком заряде</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Звук уведомлений о заряде</value></data>
   <data name="History" xml:space="preserve"><value>История</value></data>
   <data name="Level" xml:space="preserve"><value>Заряд</value></data>
   <data name="Forecast" xml:space="preserve"><value>Прогноз времени работы</value></data>
@@ -470,4 +470,6 @@ Windows: {1}
   <data name="ColorMedium" xml:space="preserve"><value>Средний</value></data>
   <data name="ColorHigh" xml:space="preserve"><value>Высокий</value></data>
   <data name="ResetColors" xml:space="preserve"><value>Сброс</value></data>
+  <data name="FullChargeNotifications" xml:space="preserve"><value>Уведомлять при достижении 100% заряда</value></data>
+  <data name="FullChargeTitle" xml:space="preserve"><value>Заряд достиг 100%</value></data>
 </root>

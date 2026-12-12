@@ -337,6 +337,17 @@ internal sealed partial class TrayApplicationContext
             if (!enabled) _lowBatteryNotifications.Clear();
             SaveSettings();
         });
+        Option(page, "FullChargeNotifications", _settings.FullChargeNotifications, enabled =>
+        {
+            _settings.FullChargeNotifications = enabled;
+            _fullCharge.Clear();
+            if (enabled)
+            {
+                foreach (var device in GetVisibleDevices())
+                    _fullCharge.Observe(GetDeviceKey(device), device, IsCurrent(device), fresh: false);
+            }
+            SaveSettings();
+        });
         Option(page, "BatterySound", _settings.BatterySound, enabled =>
         {
             _settings.BatterySound = enabled;

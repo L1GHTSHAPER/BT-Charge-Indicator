@@ -20,6 +20,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly FullChargeTracker _fullCharge = new();
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, GamingModeResult> _gamingModes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _gamingModeCheckedAt = new(StringComparer.OrdinalIgnoreCase);
@@ -147,6 +148,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary)
             {
                 _history.EndSessions();
+                _fullCharge.Clear();
                 _log.EndAll();
                 _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
@@ -225,12 +227,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary || result.Availability != BluetoothAvailability.Available)
             {
                 _history.EndSessions();
+                _fullCharge.Clear();
                 _log.EndAll();
             }
             _handledBoundary = boundary;
             if (result.Availability == BluetoothAvailability.Available)
             {
                 _history.ForgetMissing(result.Devices.Select(GetDeviceKey));
+                _fullCharge.Retain(result.Devices.Select(GetDeviceKey));
                 foreach (var missing in _log.Keys.Except(result.Devices.Select(GetDeviceKey), StringComparer.OrdinalIgnoreCase))
                     _log.EndSession(missing);
                 var saveReadings = false;
@@ -240,6 +244,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                     if (_reconnections.TryRemove(d.Id, out var connectedAt))
                     {
                         _history.EndSession(key, connectedAt);
+                        _fullCharge.Forget(key);
                         _log.EndSession(key);
                     }
                     var preferences = GetDevicePreferences(d);
@@ -247,6 +252,10 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                         _history.Restore(key, d with { BatteryPercent = saved.Percent, MeasuredAt = saved.Time,
                             Components = saved.Components, BatterySource = saved.Source });
                     var resultDevice = _history.Observe(key, d, start);
+                    if (_settings.FullChargeNotifications && !preferences.IsHidden)
+                        _fullCharge.Observe(key, d, _history.IsCurrent(key, DateTimeOffset.UtcNow),
+                            resultDevice.Attempt == ReadingAttempt.Success);
+                    else _fullCharge.Forget(key);
                     _log.Record(key, resultDevice, DateTimeOffset.UtcNow);
                     if (resultDevice.MeasuredAt is { } time && resultDevice.BatteryPercent is int value)
                     {
@@ -276,7 +285,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
             UpdateTrayIcon();
             ReplaceContextMenu();
-            ShowLowBatteryNotificationIfNeeded();
+            ShowBatteryNotifications();
 
             if (!_automaticUpdateCheckStarted)
             {
@@ -1211,57 +1220,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         };
     }
 
-    private void ConnectionNotifications_Idle(object? sender, EventArgs e)
-    {
-        if (!_isExiting) ShowLowBatteryNotificationIfNeeded();
-    }
-
-    private void ShowLowBatteryNotificationIfNeeded()
-    {
-        var currentlyLow = _devices
-            .Where(device => device is { IsConnected: true, BatteryPercent: not null } &&
-                             GetDevicePreferences(device).ShouldWarn(device.BatteryPercent, IsCurrent(device), _settings.LowBatteryThreshold))
-            .ToArray();
-
-        var recoveredIds = _lowBatteryNotifications
-            .Where(id => currentlyLow.All(device => !string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase)))
-            .ToArray();
-        foreach (var id in recoveredIds)
-        {
-            _lowBatteryNotifications.Remove(id);
-        }
-
-        // Re-evaluate after the final connection card closes. Do not mark devices
-        // as notified while waiting: they may disconnect, recover, or be muted.
-        if (!_settings.LowBatteryNotifications || _connectionNotifications.IsBusy || QuietMode)
-        {
-            return;
-        }
-
-        var newLowDevices = currentlyLow
-            .Where(device => _lowBatteryNotifications.Add(device.Id))
-            .ToArray();
-        if (newLowDevices.Length == 0)
-        {
-            return;
-        }
-
-        var details = string.Join(", ", newLowDevices.Select(FormatLowBatteryDevice));
-        if (!DesktopNotificationService.TryShow(
-                AppText.Get("LowBatteryTitle"),
-                details,
-                AppText.Get("OpenBluetooth"),
-                "ms-settings:bluetooth",
-                allowSnooze: true, silent: !_settings.BatterySound))
-        {
-            _notifyIcon.ShowBalloonTip(
-                5000,
-                AppText.Get("LowBatteryTitle"),
-                details,
-                ToolTipIcon.Warning);
-        }
-    }
-
     private PanelState GetPanelState()
     {
         var devices = (_availability == BluetoothAvailability.Available ? GetVisibleDevices() : []).Select(device =>
@@ -1306,29 +1264,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             _flyout = new BatteryFlyout(ShowSettings, () => _ = RefreshAsync(true),
                 OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory);
         _flyout.Present(GetPanelState(), anchor);
-    }
-
-    private string FormatLowBatteryDevice(BluetoothBatteryDevice device)
-    {
-        if (device.Components is null)
-        {
-            return $"{GetDisplayName(device)}: {device.BatteryPercent}%";
-        }
-
-        var lowComponents = new[]
-            {
-                (Name: AppText.Get("LeftShort"), Percentage: device.Components.LeftPercent),
-                (Name: AppText.Get("RightShort"), Percentage: device.Components.RightPercent),
-                (Name: AppText.Get("CaseShort"), Percentage: device.Components.CasePercent)
-            }
-            .Where(component => component.Percentage.HasValue &&
-                                component.Percentage <= GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold))
-            .Select(component => $"{component.Name} {component.Percentage}%")
-            .ToArray();
-
-        return lowComponents.Length == 0
-            ? $"{GetDisplayName(device)}: {device.BatteryPercent}%"
-            : $"{GetDisplayName(device)}: {string.Join(" · ", lowComponents)}";
     }
 
     private static void OpenBluetoothSettings()

@@ -20,6 +20,7 @@ Assert(GattBatteryProvider.Classify(null, 2, 0x010D) == GattBatteryProvider.Batt
     "Ignore vendor codes and ordinals, retain label fallback");
 BatteryHistoryTests.Run();
 ChargeLogTests.Run();
+FullChargeTests.Run();
 await LocalizationTests.RunAsync();
 NothingLowLatencyTests.Run();
 UgreenLowLatencyTests.Run();

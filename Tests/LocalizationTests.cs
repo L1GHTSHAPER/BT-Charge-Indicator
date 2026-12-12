@@ -32,6 +32,8 @@ internal static class LocalizationTests
         oldSettings.Palette = new TrayPalette { Low = 0x121212, Medium = -1, High = 0xFFFFFF };
         oldSettings.Normalize();
         Check(oldSettings.Palette.Medium == TrayPalette.Default.Medium, "Invalid RGB falls back individually");
+        Check(!oldSettings.FullChargeNotifications, "Full charge alerts are opt-in");
+        oldSettings.FullChargeNotifications = true;
         oldSettings.SeparateTrayIcons = true;
         oldSettings.IncludeCaseInTray = false;
         oldSettings.PanelTheme = PanelTheme.Dark;
@@ -45,6 +47,7 @@ internal static class LocalizationTests
             oldSettings.Language = language;
             var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(oldSettings))!;
             restored.Normalize();
+            Check(restored.FullChargeNotifications, "Full charge setting persists");
             Check(restored.Palette == oldSettings.Palette, "Palette persists");
             Check(restored.SeparateTrayIcons && !restored.IncludeCaseInTray && restored.PanelTheme == PanelTheme.Dark &&
                   restored.SelectedTrayDevice == "headset" && restored.QuietFullscreen && !restored.BatterySound,

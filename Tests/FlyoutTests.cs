@@ -135,6 +135,20 @@ internal static class FlyoutTests
         window.Show();
         Check(editor.Controls[0].AccessibleDescription == "#FF0088" &&
               editor.Controls[3].Right <= editor.ClientSize.Width, "Palette preview fits");
+        if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } previewPath)
+        {
+            foreach (var languageChoice in new[] { AppLanguage.Russian, AppLanguage.English })
+            {
+                AppText.Apply(languageChoice);
+                using var preview = new TrayPaletteEditor(paletteTest, _ => { });
+                general.Controls.Add(preview);
+                window.ApplyTheme();
+                using var screenshot = new Bitmap(preview.Width, preview.Height);
+                preview.DrawToBitmap(screenshot, preview.ClientRectangle);
+                screenshot.Save(Path.Combine(previewPath, $"colors-{languageChoice}.png"));
+            }
+            AppText.Apply(AppLanguage.Russian);
+        }
         ((Button)editor.Controls[3]).PerformClick();
         Check(applied == TrayPalette.Default && editor.Controls[0].AccessibleDescription == "#DC3737",
             "Restore default colors");

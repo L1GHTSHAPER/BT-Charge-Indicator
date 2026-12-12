@@ -475,4 +475,9 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="InheritInterval" xml:space="preserve"><value>Use global interval</value></data>
   <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B panel · Ctrl+Alt+R refresh</value></data>
   <data name="HotkeysBusy" xml:space="preserve"><value>A shortcut is already in use. Both shortcuts have been disabled.</value></data>
+  <data name="AutomaticInstall" xml:space="preserve"><value>Install updates automatically on exit</value></data>
+  <data name="InstallPrompt" xml:space="preserve"><value>Download {0} and install it when you exit? You can cancel in the tray menu.</value></data>
+  <data name="InstallReady" xml:space="preserve"><value>{0} will install on exit. Cancel from the tray menu.</value></data>
+  <data name="CancelUpdate" xml:space="preserve"><value>Cancel installation of {0}</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Could not install the update. Check the folder permissions or download the release manually.</value></data>
 </root>

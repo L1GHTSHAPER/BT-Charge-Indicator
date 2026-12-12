@@ -194,11 +194,25 @@ internal sealed partial class TrayApplicationContext
             }
         });
         startup.Click += (_, _) => startup.Checked = AutoStartManager.IsEnabled;
-        Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
+        var checks = Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
         {
             _settings.CheckForUpdatesAutomatically = enabled;
             SaveSettings();
         });
+        var install = Option(page, "AutomaticInstall", _settings.InstallUpdatesAutomatically, enabled =>
+        {
+            _settings.InstallUpdatesAutomatically = enabled;
+            if (!enabled) CancelPendingUpdate();
+            SaveSettings();
+        });
+        install.Enabled = checks.Checked && PendingUpdate.CanInstall;
+        checks.Click += (_, _) =>
+        {
+            install.Enabled = checks.Checked && PendingUpdate.CanInstall;
+            if (checks.Checked) return;
+            install.Checked = false;
+            CancelPendingUpdate();
+        };
         Command(page, "LowLatencyMenu", ShowLowLatencyModeHelp);
         Command(page, "BluetoothSettings", OpenBluetoothSettings);
     }

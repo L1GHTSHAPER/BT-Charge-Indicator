@@ -56,7 +56,9 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private ReleaseInfo? _availableRelease;
     private Icon? _currentIcon;
     private bool _isExiting;
-    private bool _automaticUpdateCheckStarted;
+    private readonly CancellationTokenSource _updateCancellation = new();
+    private PendingUpdate? _pendingUpdate;
+    private long _nextUpdateCheck;
     private bool _isCheckingUpdates;
     private int _pendingDeviceChanges;
     private bool _processingDeviceChanges;
@@ -311,9 +313,9 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             ReplaceContextMenu();
             ShowBatteryNotifications();
 
-            if (!_automaticUpdateCheckStarted)
+            if (Environment.TickCount64 >= _nextUpdateCheck)
             {
-                _automaticUpdateCheckStarted = true;
+                _nextUpdateCheck = Environment.TickCount64 + 3600000;
                 _ = CheckForUpdatesIfNeededAsync();
             }
             return true;
@@ -448,21 +450,17 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
 
         var updateItem = new ToolStripMenuItem(
-            _availableRelease is null
-                ? (_isCheckingUpdates ? AppText.Get("CheckingUpdates") : AppText.Get("CheckUpdates"))
-                : AppText.Format("VersionAvailable", _availableRelease.Tag))
+            _pendingUpdate is not null ? AppText.Format("CancelUpdate", _pendingUpdate.Release.Tag) :
+            _isCheckingUpdates ? AppText.Get("CheckingUpdates") :
+            _availableRelease is not null ? AppText.Format("VersionAvailable", _availableRelease.Tag) :
+            AppText.Get("CheckUpdates"))
         {
             Enabled = !_isCheckingUpdates
         };
         updateItem.Click += async (_, _) =>
         {
-            if (_availableRelease is not null)
-            {
-                OpenUrl(_availableRelease.Url);
-                return;
-            }
-
-            await CheckForUpdatesAsync(showResult: true);
+            if (_pendingUpdate is not null) CancelPendingUpdate();
+            else await CheckForUpdatesAsync(showResult: true);
         };
         menu.Items.Add(updateItem);
 
@@ -1116,92 +1114,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         dialog.ShowDialog();
     }
 
-    private async Task CheckForUpdatesIfNeededAsync()
-    {
-        if (!_settings.CheckForUpdatesAutomatically ||
-            _settings.LastUpdateCheckUtc is DateTimeOffset lastCheck &&
-            DateTimeOffset.UtcNow - lastCheck < TimeSpan.FromHours(24))
-        {
-            return;
-        }
-
-        await CheckForUpdatesAsync(showResult: false);
-    }
-
-    private async Task CheckForUpdatesAsync(bool showResult)
-    {
-        if (_isCheckingUpdates)
-        {
-            return;
-        }
-
-        _isCheckingUpdates = true;
-        ReplaceContextMenu();
-        try
-        {
-            var release = await _updateService.GetLatestReleaseAsync();
-            _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
-            SaveSettings();
-
-            if (release is not null && UpdateService.IsNewerThanCurrent(release))
-            {
-                _availableRelease = release;
-                if (showResult)
-                {
-                    var open = MessageBox.Show(
-                        AppText.Format("UpdatePrompt", release.Tag),
-                        AppText.Get("UpdateTitle"),
-                        MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Information);
-                    if (open == DialogResult.Yes)
-                    {
-                        OpenUrl(release.Url);
-                    }
-                }
-                else if (!DesktopNotificationService.TryShow(
-                             AppText.Get("UpdateAvailableTitle"),
-                             AppText.Format("UpdateAvailableBody", release.Tag),
-                             AppText.Get("OpenPage"),
-                             release.Url))
-                {
-                    _notifyIcon.ShowBalloonTip(
-                        5000,
-                        AppText.Get("UpdateAvailableTitle"),
-                        AppText.Format("UpdateAvailableBody", release.Tag),
-                        ToolTipIcon.Info);
-                }
-            }
-            else if (showResult)
-            {
-                MessageBox.Show(
-                    AppText.Get("UpToDate"),
-                    AppText.Get("UpdateTitle"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Update check failed.", ex);
-            if (showResult)
-            {
-                MessageBox.Show(
-                    AppText.Format("UpdateCheckError", ex.Message),
-                    AppText.Get("UpdateTitle"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
-        }
-        finally
-        {
-            _isCheckingUpdates = false;
-            if (!_isExiting)
-            {
-                ReplaceContextMenu();
-            }
-        }
-    }
-
     private static void OpenUrl(string url)
     {
         try
@@ -1360,7 +1272,20 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             _bluetoothService.Dispose();
             _refreshLock.Dispose();
         }
+        _updateCancellation.Cancel();
         _updateService.Dispose();
+        _updateCancellation.Dispose();
+        if (_pendingUpdate is not null)
+        {
+            try { _pendingUpdate.Install(); }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Could not install update.", ex);
+                MessageBox.Show(AppText.Get("InstallFailed"), AppText.Get("UpdateTitle"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally { _pendingUpdate.Dispose(); }
+        }
         base.ExitThreadCore();
     }
 }

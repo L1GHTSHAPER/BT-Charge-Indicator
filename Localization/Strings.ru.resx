@@ -475,4 +475,9 @@ Windows: {1}
   <data name="InheritInterval" xml:space="preserve"><value>Общий интервал</value></data>
   <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B — панель · Ctrl+Alt+R — обновить</value></data>
   <data name="HotkeysBusy" xml:space="preserve"><value>Одно из сочетаний уже занято. Обе горячие клавиши отключены.</value></data>
+  <data name="AutomaticInstall" xml:space="preserve"><value>Автоматически устанавливать обновления при выходе</value></data>
+  <data name="InstallPrompt" xml:space="preserve"><value>Скачать {0} и установить при выходе? Отменить можно в меню значка в трее.</value></data>
+  <data name="InstallReady" xml:space="preserve"><value>Версия {0} установится при выходе. Отменить можно в меню значка в трее.</value></data>
+  <data name="CancelUpdate" xml:space="preserve"><value>Отменить установку {0}</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить обновление. Проверьте права на запись или скачайте релиз вручную.</value></data>
 </root>

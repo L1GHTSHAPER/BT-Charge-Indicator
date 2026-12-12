@@ -31,6 +31,12 @@ internal sealed class AppSettings
 
     public PanelTheme PanelTheme { get; set; }
 
+    public bool WidgetVisible { get; set; }
+    public bool WidgetPinned { get; set; }
+    public bool WidgetCompact { get; set; }
+    public int? WidgetX { get; set; }
+    public int? WidgetY { get; set; }
+
     public bool HotkeysEnabled { get; set; }
     public bool InstallUpdatesAutomatically { get; set; }
 

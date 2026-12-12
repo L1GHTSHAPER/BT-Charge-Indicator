@@ -154,6 +154,31 @@ internal static class FlyoutTests
             }
             AppText.Apply(AppLanguage.Russian);
         }
+        using (var widget = new DesktopWidget(() => { }, () => { }, _ => { }, d => inspected = d.Id) { Opacity = 0 })
+        {
+            var area = new Rectangle(-1600, 0, 1600, 870);
+            Check(DesktopWidget.Fit(new Point(9000, 9000), new Size(330, 200), area) == new Point(-330, 670),
+                "Widget restored into visible work area");
+            widget.Present(state with { Theme = PanelTheme.Forest, Devices =
+                [state.Devices[0], Row(mouse with { BatterySource = BatteryReadingSource.BluetoothGatt }),
+                 Row(keyboard with { BatterySource = BatteryReadingSource.WindowsDeviceProperty }), Row(offline)] }, true, false, Point.Empty);
+            int fullWidth = widget.Width;
+            var rows = widget.Controls.OfType<Panel>().Single();
+            Check(widget.TopMost && rows.Controls.Count == 3, "Pinned widget skips disconnected devices");
+            ((Button)rows.Controls[2]).PerformClick();
+            Check(inspected == keyboard.Id, "Widget device opens settings");
+            if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } widgetPath)
+            {
+                using var picture = new Bitmap(widget.Width, widget.Height);
+                widget.DrawToBitmap(picture, widget.ClientRectangle);
+                picture.Save(Path.Combine(widgetPath,"widget.png"));
+            }
+            widget.Present(state with { Devices = [Row(buds) with { LastKnown = true }] }, false, true, Point.Empty);
+            Check(!widget.TopMost && widget.Width < fullWidth &&
+                rows.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Compact last known state");
+            widget.Present(state with { Devices = [] }, false, false, Point.Empty);
+            Check(rows.Controls[0] is Label, "Widget handles an empty scan");
+        }
         using var menu = new ContextMenuStrip { Opacity = 0, DropShadowEnabled = false };
         var sub = new ToolStripMenuItem("Devices");
         sub.DropDownItems.Add(new ToolStripMenuItem("Device") { Checked = true });

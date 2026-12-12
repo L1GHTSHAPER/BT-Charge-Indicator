@@ -38,6 +38,7 @@ internal sealed partial class TrayApplicationContext
         AddDevicePage(form);
         AddNotificationPage(form);
         AddHistoryPage(form);
+        AddWidgetPage(form);
         form.Finish(page ?? 0);
         form.Show();
     }
@@ -169,6 +170,8 @@ internal sealed partial class TrayApplicationContext
                 AppText.Apply(_settings.Language);
                 _flyout?.Dispose();
                 _flyout = null;
+                _widget?.Dispose();
+                _widget = null;
                 SaveDeviceSettings();
                 _connectionNotifications.RefreshLanguage();
                 relocalize();

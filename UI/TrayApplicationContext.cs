@@ -443,6 +443,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         bluetoothSettingsItem.Click += (_, _) => OpenBluetoothSettings();
         menu.Items.Add(bluetoothSettingsItem);
 
+        var widgetItem = new ToolStripMenuItem(AppText.Get("Widget")) { Checked = _settings.WidgetVisible };
+        widgetItem.Click += (_, _) =>
+        {
+            _settings.WidgetVisible = !_settings.WidgetVisible;
+            SaveWidget();
+        };
+        menu.Items.Add(widgetItem);
+
         var settingsItem = new ToolStripMenuItem(AppText.Get("AppSettings") + "…");
         settingsItem.Click += (_, _) => ShowSettings();
         menu.Items.Add(settingsItem);
@@ -944,7 +952,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private void UpdatePanel()
     {
-        if (!_isExiting && _flyout is { Visible: true }) _flyout.UpdateState(GetPanelState());
+        if (_isExiting) return;
+        if (!_settings.WidgetVisible) _widget?.Hide();
+        if (!_settings.WidgetVisible && _flyout is not { Visible: true }) return;
+        var state = GetPanelState();
+        if (_flyout is { Visible: true }) _flyout.UpdateState(state);
+        if (_settings.WidgetVisible) UpdateWidget(state);
     }
 
     private string? EstimateFor(BluetoothBatteryDevice device)
@@ -1029,6 +1042,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _notifyIcon.ContextMenuStrip = null;
         _trayMenu.Dispose();
         _notifyIcon.Dispose();
+        _widget?.Dispose();
         _flyout?.Dispose();
         _preferences?.Dispose();
         _appLogo.Dispose();

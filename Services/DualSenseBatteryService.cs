@@ -33,7 +33,7 @@ internal static class DualSenseBatteryService
 
     private static readonly string[] RequestedProperties = [ContainerIdProperty];
 
-    public static async Task<IReadOnlyList<DualSenseBatteryReading>> FindReadingsAsync()
+    public static async Task<IReadOnlyList<DualSenseBatteryReading>> FindReadingsAsync(IReadOnlySet<Guid>? deferred = null)
     {
         try
         {
@@ -43,7 +43,9 @@ internal static class DualSenseBatteryService
                 RequestedProperties,
                 DeviceInformationKind.DeviceInterface);
 
-            var reads = devices.Select(TryReadDeviceAsync);
+            var reads = devices
+                .Where(d => deferred is null || ReadContainerId(d) is not Guid id || !deferred.Contains(id))
+                .Select(TryReadDeviceAsync);
             return (await Task.WhenAll(reads))
                 .OfType<DualSenseBatteryReading>()
                 .ToArray();

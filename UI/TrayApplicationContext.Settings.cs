@@ -169,9 +169,21 @@ internal sealed partial class TrayApplicationContext
             Array.IndexOf(intervals, _settings.RefreshIntervalSeconds), index =>
             {
                 _settings.RefreshIntervalSeconds = intervals[index];
-                _refreshTimer.Interval = intervals[index] * 1000;
                 SaveSettings();
             });
+        var hotkeys = Option(page, "Hotkeys", _settings.HotkeysEnabled, enabled =>
+        {
+            if (enabled && !_hotkeys.Enable())
+            {
+                MessageBox.Show(tabs, AppText.Get("HotkeysBusy"), AppText.Get("AppSettings"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!enabled) _hotkeys.Disable();
+            _settings.HotkeysEnabled = enabled;
+            SaveSettings();
+        });
+        hotkeys.Click += (_, _) => hotkeys.Checked = _settings.HotkeysEnabled;
         var startup = Option(page, "StartWithWindows", AutoStartManager.IsEnabled, enabled =>
         {
             try { AutoStartManager.SetEnabled(enabled); }
@@ -255,6 +267,10 @@ internal sealed partial class TrayApplicationContext
         });
         page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(488, 0) });
         var selected = Choice(page, "DeviceName", [], -1);
+        int?[] intervals = [null, 30, 60, 300];
+        var interval = Choice(page, "RefreshInterval", [AppText.Get("InheritInterval"), AppText.Get("Seconds30"),
+            AppText.Get("Minute1"), AppText.Get("Minutes5")], 0, index =>
+                Edit(p => p.RefreshIntervalSeconds = intervals[index]));
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
         var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>
@@ -283,7 +299,8 @@ internal sealed partial class TrayApplicationContext
         {
             selection = index >= 0 ? devices[index] : null;
             var pref = selection is null ? null : GetDevicePreferences(selection);
-            visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
+            interval.SelectedIndex = Math.Max(0, Array.IndexOf(intervals, pref?.RefreshIntervalSeconds));
+            interval.Enabled = visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
             visible.Checked = pref?.IsHidden == false;
             tray.Checked = pref?.IncludeInTrayIcon == true;
             notify.Checked = pref?.LowBatteryNotifications == true;
@@ -312,7 +329,7 @@ internal sealed partial class TrayApplicationContext
         page.VisibleChanged += (_, _) => { if (page.Visible) Reload(); };
         void UpdateDevices()
         {
-            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown) Reload();
+            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown && !interval.DroppedDown) Reload();
         }
         _devicesChanged += UpdateDevices;
         page.Disposed += (_, _) => _devicesChanged -= UpdateDevices;

@@ -472,4 +472,7 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ResetColors" xml:space="preserve"><value>Reset</value></data>
   <data name="FullChargeNotifications" xml:space="preserve"><value>Notify when charge reaches 100%</value></data>
   <data name="FullChargeTitle" xml:space="preserve"><value>Fully charged</value></data>
+  <data name="InheritInterval" xml:space="preserve"><value>Use global interval</value></data>
+  <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B panel · Ctrl+Alt+R refresh</value></data>
+  <data name="HotkeysBusy" xml:space="preserve"><value>A shortcut is already in use. Both shortcuts have been disabled.</value></data>
 </root>

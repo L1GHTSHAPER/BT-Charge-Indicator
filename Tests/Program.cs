@@ -21,6 +21,7 @@ Assert(GattBatteryProvider.Classify(null, 2, 0x010D) == GattBatteryProvider.Batt
 BatteryHistoryTests.Run();
 ChargeLogTests.Run();
 FullChargeTests.Run();
+PollScheduleTests.Run();
 await LocalizationTests.RunAsync();
 NothingLowLatencyTests.Run();
 UgreenLowLatencyTests.Run();

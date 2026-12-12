@@ -17,6 +17,8 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _notifyIcon;
     private readonly TrayMenuController _trayMenu;
     private readonly Bitmap _appLogo = AppBranding.CreateLogoBitmap(24);
+    private readonly TrayHotkeys _hotkeys;
+    private readonly PollSchedule _schedule = new(GetDeviceKey);
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
@@ -86,10 +88,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
         _refreshTimer = new System.Windows.Forms.Timer
         {
-            Interval = _settings.RefreshIntervalSeconds * 1000,
+            Interval = 1000,
             Enabled = true
         };
-        _refreshTimer.Tick += async (_, _) => await RefreshAsync(scheduled: true);
+        _refreshTimer.Tick += async (_, _) =>
+        {
+            if (_schedule.ShouldScan(_devices, _settings, Environment.TickCount64))
+                await RefreshAsync(scheduled: true);
+        };
 
         _deviceChangeTimer = new System.Windows.Forms.Timer
         {
@@ -100,6 +106,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _deviceWatcher.Changed += DeviceWatcher_Changed;
         Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
         _deviceWatcher.Reconnected += RecordReconnect;
+        _hotkeys = new TrayHotkeys(TogglePanel, () => _ = RefreshAsync(refreshGattBattery: true));
+        if (_settings.HotkeysEnabled && !_hotkeys.Enable())
+        {
+            _settings.HotkeysEnabled = false;
+            _notifyIcon.ShowBalloonTip(5000, "BT Charge Indicator", AppText.Get("HotkeysBusy"), ToolTipIcon.Warning);
+        }
         _deviceWatcher.Start();
 
         _ = RefreshAsync(refreshGattBattery: true);
@@ -214,7 +226,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             var boundary = Interlocked.Read(ref _sessionBoundary);
             var start = DateTimeOffset.UtcNow;
             UpdatePanel();
-            var result = await _bluetoothService.ScanAsync(refreshGattBattery, refreshNothing: scheduled || refreshGattBattery);
+            var tick = Environment.TickCount64;
+            var deferred = scheduled ? _schedule.Deferred(_devices, _settings, tick) : null;
+            bool ShouldRead(BluetoothBatteryDevice device) =>
+                deferred is null || !deferred.ContainsKey(GetDeviceKey(device));
+            var delayedHid = deferred?.Values.Where(d => d.ContainerId.HasValue)
+                .Select(d => d.ContainerId!.Value).ToHashSet();
+            var result = await _bluetoothService.ScanAsync(refreshGattBattery,
+                refreshNothing: scheduled || refreshGattBattery, ShouldRead, delayedHid);
             if (_isExiting)
             {
                 return true;
@@ -247,6 +266,10 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                         _fullCharge.Forget(key);
                         _log.EndSession(key);
                     }
+                    else if (d.IsConnected == true && deferred is not null && deferred.TryGetValue(key, out var previous))
+                    {
+                        return previous;
+                    }
                     var preferences = GetDevicePreferences(d);
                     if (preferences.LastReading is { Percent: >= 0 and <= 100 } saved)
                         _history.Restore(key, d with { BatteryPercent = saved.Percent, MeasuredAt = saved.Time,
@@ -274,6 +297,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _devices = _devices.Select(d => d with { IsConnected = null, Attempt = result.Availability is BluetoothAvailability.Error or BluetoothAvailability.AccessDenied ? ReadingAttempt.Error : ReadingAttempt.NoData }).ToArray();
             }
+            _schedule.Complete(_devices, deferred, tick);
             _log.Save(DateTimeOffset.UtcNow);
             _availability = result.Availability;
             _lastErrorMessage = result.ErrorMessage;
@@ -1253,6 +1277,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private void NotifyIcon_MouseClick(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left || _isExiting) return;
+        TogglePanel();
+    }
+
+    private void TogglePanel()
+    {
+        if (_isExiting) return;
         if (_flyout is { Visible: true }) { _flyout.Hide(); return; }
         ShowPanel(Cursor.Position);
     }
@@ -1306,6 +1336,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _isExiting = true;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
         _gamingModeCancellation.Cancel();
+        _hotkeys.Dispose();
         _refreshTimer.Stop();
         _deviceChangeTimer.Stop();
         _deviceWatcher.Changed -= DeviceWatcher_Changed;

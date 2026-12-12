@@ -57,7 +57,8 @@ internal sealed class BluetoothBatteryService : IDisposable
 
     public void ResetGattSession() => _propertyGatt.Retain([]);
 
-    public async Task<BluetoothScanResult> ScanAsync(bool refreshGattBattery = false, bool refreshNothing = false)
+    public async Task<BluetoothScanResult> ScanAsync(bool refreshGattBattery = false, bool refreshNothing = false,
+        Func<BluetoothBatteryDevice, bool>? shouldRead = null, IReadOnlySet<Guid>? deferredHid = null)
     {
         var radioState = await GetBluetoothAvailabilityAsync();
         if (radioState != BluetoothAvailability.Available)
@@ -81,9 +82,9 @@ internal sealed class BluetoothBatteryService : IDisposable
             var lowEnergyTask = FindPairedDevicesAsync(
                 BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
                 useGattFallback: true,
-                refreshGattBattery: refreshGattBattery);
+                refreshGattBattery: refreshGattBattery, shouldRead: shouldRead);
             var pnpBatteryTask = FindPnpBatteryReadingsAsync();
-            var dualSenseBatteryTask = DualSenseBatteryService.FindReadingsAsync();
+            var dualSenseBatteryTask = DualSenseBatteryService.FindReadingsAsync(deferredHid);
 
             await Task.WhenAll(classicTask, lowEnergyTask, pnpBatteryTask, dualSenseBatteryTask);
             var devices = MergeDuplicates(classicTask.Result.Concat(lowEnergyTask.Result));
@@ -107,7 +108,7 @@ internal sealed class BluetoothBatteryService : IDisposable
 
             var nothingCandidates = devices
                 .Where(device =>
-                    IsLikelyNothingOrCmf(device) &&
+                    shouldRead?.Invoke(device) != false && IsLikelyNothingOrCmf(device) &&
                     device.IsConnected != false &&
                     device.Components is null)
                 .ToArray();
@@ -190,7 +191,7 @@ internal sealed class BluetoothBatteryService : IDisposable
     internal async Task<IReadOnlyList<BluetoothBatteryDevice>> FindPairedDevicesAsync(
         string selector,
         bool useGattFallback,
-        bool refreshGattBattery = false)
+        bool refreshGattBattery = false, Func<BluetoothBatteryDevice, bool>? shouldRead = null)
     {
         var information = await DeviceInformation.FindAllAsync(selector, RequestedProperties);
 
@@ -210,7 +211,7 @@ internal sealed class BluetoothBatteryService : IDisposable
         _propertyGatt.Retain(devices.Where(d => d.IsConnected == true).Select(d => d.Id));
         var reads = devices.Select(device =>
         {
-            if (device.IsConnected != true) return Task.FromResult(device);
+            if (device.IsConnected != true || shouldRead?.Invoke(device) == false) return Task.FromResult(device);
             if (device.BatteryPercent.HasValue && !IsLikelyTws(device))
                 return _propertyGatt.ReadAsync(device, refreshGattBattery, DateTimeOffset.UtcNow, GattBatteryProvider.ReadAsync);
             return GattBatteryProvider.ReadAsync(device);

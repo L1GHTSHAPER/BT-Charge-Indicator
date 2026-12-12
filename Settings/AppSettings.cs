@@ -31,6 +31,9 @@ internal sealed class AppSettings
 
     public PanelTheme PanelTheme { get; set; }
 
+    public bool HotkeysEnabled { get; set; }
+    public bool InstallUpdatesAutomatically { get; set; }
+
     public bool CheckForUpdatesAutomatically { get; set; } = true;
 
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
@@ -55,6 +58,7 @@ internal sealed class AppSettings
             ? IconStyle
             : TrayIconStyle.Percentage;
 
+        InstallUpdatesAutomatically &= CheckForUpdatesAutomatically;
         Devices = new Dictionary<string, DevicePreferences>(
             Devices ?? [],
             StringComparer.OrdinalIgnoreCase);
@@ -73,6 +77,11 @@ internal enum AppLanguage
 
 internal sealed class DevicePreferences
 {
+    public int? RefreshIntervalSeconds { get; set; }
+
+    public int Interval(int global) => RefreshIntervalSeconds is 30 or 60 or 300
+        ? RefreshIntervalSeconds.Value : global;
+
     public int? LowBatteryThreshold { get; set; }
 
     public int EffectiveThreshold(int global) => LowBatteryThreshold is >= 5 and <= 50

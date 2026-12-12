@@ -472,4 +472,7 @@ Windows: {1}
   <data name="ResetColors" xml:space="preserve"><value>Сброс</value></data>
   <data name="FullChargeNotifications" xml:space="preserve"><value>Уведомлять при достижении 100% заряда</value></data>
   <data name="FullChargeTitle" xml:space="preserve"><value>Заряд достиг 100%</value></data>
+  <data name="InheritInterval" xml:space="preserve"><value>Общий интервал</value></data>
+  <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B — панель · Ctrl+Alt+R — обновить</value></data>
+  <data name="HotkeysBusy" xml:space="preserve"><value>Одно из сочетаний уже занято. Обе горячие клавиши отключены.</value></data>
 </root>

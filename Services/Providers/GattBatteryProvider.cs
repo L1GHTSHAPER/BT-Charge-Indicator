@@ -62,12 +62,15 @@ internal static class GattBatteryProvider
                     continue;
                 }
 
-                // Each Battery Service instance represents one battery. Only try
-                // Status when the ordinary Level is missing or could not be read.
-                var level = result.Characteristics.FirstOrDefault(c => c.Uuid == GattCharacteristicUuids.BatteryLevel);
+                // Keep every valid legacy level, even if a peripheral exposes
+                // several in one service. Status is a fallback per service.
+                var before = levels.Count;
                 var kind = BatteryComponentKind.Unknown;
-                if (level is not null)
+                var levelCount = 0;
+                foreach (var level in result.Characteristics)
                 {
+                    if (level.Uuid != GattCharacteristicUuids.BatteryLevel) continue;
+                    levelCount++;
                     kind = Classify(level);
                     var value = await ReadValueAsync(level, token);
                     if (value is { Length: 1 })
@@ -83,6 +86,8 @@ internal static class GattBatteryProvider
                     communicationFailed |= value is null;
                 }
 
+                if (levels.Count != before) continue;
+                if (levelCount > 1) kind = BatteryComponentKind.Unknown;
                 var status = result.Characteristics.FirstOrDefault(c => c.Uuid == GattLevelStatus.Uuid);
                 if (status is null) continue;
                 var buffer = await ReadValueAsync(status, token);
@@ -128,9 +133,10 @@ internal static class GattBatteryProvider
 
     private static BatteryComponentKind Classify(GattCharacteristic characteristic)
     {
-        var label = characteristic.UserDescription;
+        string? label = null;
         try
         {
+            label = characteristic.UserDescription;
             var formats = characteristic.PresentationFormats;
             if (formats.Count == 1)
                 return Classify(label, formats[0].Namespace, formats[0].Description);

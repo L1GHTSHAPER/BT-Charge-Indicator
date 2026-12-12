@@ -9,7 +9,6 @@ internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
 {
     private readonly Dictionary<string, long> _last = new(StringComparer.OrdinalIgnoreCase);
     private long? _lastScan;
-
     private long? _nextScan;
 
     public void Invalidate() => _nextScan = null;
@@ -39,7 +38,11 @@ internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
     {
         var prior = new Dictionary<string, BluetoothBatteryDevice>(StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices)
-            if (device.IsConnected == true && now < DueAt(key(device), settings)) prior[key(device)] = device;
+        {
+            if (device.IsConnected != true) continue;
+            var id = key(device);
+            if (now < DueAt(id, settings)) prior[id] = device;
+        }
         return prior;
     }
 

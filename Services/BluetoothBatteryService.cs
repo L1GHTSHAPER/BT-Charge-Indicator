@@ -71,6 +71,8 @@ internal sealed class BluetoothBatteryService : IDisposable
 
         try
         {
+            // Catch short case-open announcements during discovery and reconnects.
+            if (refreshGattBattery) _fastPairBatteryService.SetEnabled(true);
             var classicTask = FindPairedDevicesAsync(
                 BluetoothDevice.GetDeviceSelectorFromPairingState(true),
                 useGattFallback: false);
@@ -83,8 +85,7 @@ internal sealed class BluetoothBatteryService : IDisposable
 
             await Task.WhenAll(classicTask, lowEnergyTask, pnpBatteryTask, dualSenseBatteryTask);
             var devices = MergeDuplicates(classicTask.Result.Concat(lowEnergyTask.Result));
-            // Start before companion reads. Keep listening between scans even
-            // while the buds are disconnected, so a brief case-open packet survives.
+            // Keep listening between scans only if there is a paired audio candidate.
             _fastPairBatteryService.SetEnabled(devices.Any(IsLikelyTws));
             devices = ApplyPnpBatteryReadings(devices, pnpBatteryTask.Result);
             devices = ApplyDualSenseBatteryReadings(devices, dualSenseBatteryTask.Result);

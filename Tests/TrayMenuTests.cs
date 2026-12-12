@@ -102,8 +102,11 @@ internal static class TrayMenuTests
         }
 
         var prior = builds;
-        for (snapshot = 14; snapshot <= 100; snapshot++) controller.RequestRebuild();
-        snapshot = 100;
+        for (int i = 14; i <= 100; i++)
+        {
+            snapshot = i;
+            controller.RequestRebuild();
+        }
         PumpFor(80);
         Check(builds == prior, "Hidden menu does not rebuild on every scan");
         root.Show(Point.Empty);

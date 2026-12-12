@@ -14,6 +14,10 @@ See your Bluetooth battery percentage in the Windows tray. Click once to check y
 
 Windows 10 and 11 · Portable EXE · .NET included · [Release notes and SHA-256](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases/latest)
 
+## 2.0 preview
+
+Click a device card to open its settings and check when its charge was last measured. The screenshots show sample readings in the development build. The download above points to the latest stable release.
+
 <p align="center">
   <img src="docs/battery-panel-dark.png" width="44%" alt="Dark panel with separate earbud and case readings" />
   <img src="docs/battery-panel-light.png" width="44%" alt="Light panel with three connected devices" />

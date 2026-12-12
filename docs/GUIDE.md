@@ -8,13 +8,15 @@ By default the icon shows the lowest available charge among connected devices. H
 
 The app theme follows Windows by default. Selecting Light or Dark under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
 
-![Light settings window](settings-light.png)
+In the 2.0 preview, click the device card to jump to **Settings → Devices** with that device selected. The reading below its name includes the source and local measurement time when available. The gaming switch remains a separate control.
+
+![Theme selection and tray appearance in the 2.0 preview](settings-light.png)
 
 ### Charging and runtime
 
 When a compatible report includes charging flags, the panel shows the state separately for each earbud and the case. Missing flags stay unknown. Disconnected devices and last-known percentages do not indicate live charging. The flags come from [Google Fast Pair](https://developers.google.com/nearby/fast-pair/specifications/extensions/batterynotification), [Nothing/CMF companion packets](https://github.com/SoaOaoS/something-x/blob/main/nothing_app/protocol.py) and [AirPods proximity advertisements](https://github.com/f-fritz/ha-airpods-bridge). Availability varies by firmware and connection state.
 
-![Example of charging indicators and estimated runtime using sample data](charging-status.png)
+![Component charging indicators in the 2.0 panel](battery-panel-dark.png)
 
 Open the graph icon or **Settings → History** to see the last hour, day or week. Hover over a measurement to read its time and value. Each device has its own timeline. The app records new measurements locally and leaves gaps between sessions. Windows properties without timestamps may only produce a measurement when the value changes.
 

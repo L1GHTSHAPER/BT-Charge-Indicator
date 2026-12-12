@@ -34,3 +34,10 @@ Availability of per-component reports depends on the device, firmware and transp
 - Reconnect a headset during a gaming mode read. The new connection should only show its own result.
 - With two Fast Pair headsets, compare both component readings with their companion apps and check that unmatched reports stay unassigned.
 - On an accessory with Battery Level Status and no readable ordinary level, look for GATT Status in the tooltip. Compare the percentage to the device. Record unsupported hardware as untested.
+
+## Additional checks for 2.0
+
+- From a card, open the device page with settings closed and already open. Verify the selected device, source, timestamp and remembered overrides.
+- Dock either CMF earbud and inspect the separate charge rings. An unavailable part shows a dash. A previous reading should have no live charging symbol.
+- Use the gaming switch without opening device settings. Check the History shortcut, keyboard focus, scrolling and Esc in both languages.
+- Check the three appearance previews at 100%, 125% and 150% display scaling. Reopen the panel after changing themes.

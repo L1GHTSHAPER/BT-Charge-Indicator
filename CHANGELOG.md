@@ -2,7 +2,14 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
-## 1.14.0 - Unreleased
+## 2.0.0 - Unreleased
+
+- See individual battery rings and charging indicators for supported earbuds and cases.
+- Click a device in the panel to open its settings. Check the latest charge, reading source and measurement time there.
+- Choose a light, dark or system theme with visual previews and browse settings grouped by task.
+- Keep existing device preferences, history and keyboard shortcuts.
+
+## 1.14.0 - Merged into main
 
 - Prefer the responsive framed CMF battery channel and leave time to try an alternate service after an earbud docks. Retry a failed reading once after eight seconds.
 - Reuse tray icons while the visible charge, style and colors stay the same. Build hidden menu updates on demand.

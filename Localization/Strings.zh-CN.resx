@@ -1,0 +1,320 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AlreadyRunning" xml:space="preserve"><value>BT Charge Indicator 已在运行，请在系统托盘中查找它的图标。</value></data>
+  <data name="Loading" xml:space="preserve"><value>BT Charge Indicator — 正在加载…</value></data>
+  <data name="Refreshing" xml:space="preserve"><value>BT Charge Indicator — 正在刷新…</value></data>
+  <data name="PreviewDevice" xml:space="preserve"><value>蓝牙耳机</value></data>
+  <data name="AllDevicesHidden" xml:space="preserve"><value>检测到的设备均已隐藏</value></data>
+  <data name="ErrorDetails" xml:space="preserve"><value>查看错误详情</value></data>
+  <data name="BluetoothError" xml:space="preserve"><value>蓝牙错误</value></data>
+  <data name="ErrorWithLog" xml:space="preserve"><value>{0}
+
+日志：{1}</value></data>
+  <data name="RefreshNow" xml:space="preserve"><value>立即刷新</value></data>
+  <data name="BluetoothSettings" xml:space="preserve"><value>打开蓝牙设置</value></data>
+  <data name="LowLatencyMenu" xml:space="preserve"><value>游戏模式 / 低延迟…</value></data>
+  <data name="LowLatencyTooltip" xml:space="preserve"><value>查看蓝牙 LE Audio 支持情况并打开 Windows 设置</value></data>
+  <data name="LowBatteryNotifications" xml:space="preserve"><value>低电量提醒</value></data>
+  <data name="GamingMode" xml:space="preserve"><value>游戏模式</value></data>
+  <data name="GamingModeToggle" xml:space="preserve"><value>低延迟</value></data>
+  <data name="GamingModeRefresh" xml:space="preserve"><value>刷新游戏模式状态</value></data>
+  <data name="GamingModeAuto" xml:space="preserve"><value>连接时开启游戏模式</value></data>
+  <data name="GamingModeReading" xml:space="preserve"><value>正在读取或切换模式…</value></data>
+  <data name="GamingModeOn" xml:space="preserve"><value>游戏模式已开启</value></data>
+  <data name="GamingModeOff" xml:space="preserve"><value>游戏模式已关闭</value></data>
+  <data name="GamingModeUnavailable" xml:space="preserve"><value>模式不可用</value></data>
+  <data name="GamingModeDisconnected" xml:space="preserve"><value>连接耳机后即可切换模式</value></data>
+  <data name="GamingModeUnavailableHelp" xml:space="preserve"><value>固件可能不支持此功能，或连接正被其他应用占用。请稍后重试。</value></data>
+  <data name="GamingModeFailed" xml:space="preserve"><value>{0} 未确认模式切换。请检查连接，关闭其他耳机应用后重试。</value></data>
+  <data name="GamingModeQuick" xml:space="preserve"><value>{0} — 游戏模式：{1}</value></data>
+  <data name="GamingModeInline" xml:space="preserve"><value>游戏模式：{0}</value></data>
+  <data name="GamingModeShortOn" xml:space="preserve"><value>开启</value></data>
+  <data name="GamingModeShortOff" xml:space="preserve"><value>关闭</value></data>
+  <data name="GamingModeShortUnknown" xml:space="preserve"><value>启用</value></data>
+  <data name="GamingModeShortDisconnected" xml:space="preserve"><value>已断开</value></data>
+  <data name="GamingModeEnabling" xml:space="preserve"><value>正在开启…</value></data>
+  <data name="GamingModeDisabling" xml:space="preserve"><value>正在关闭…</value></data>
+  <data name="GamingModeConfirmed" xml:space="preserve"><value>{0} 已确认所选模式。</value></data>
+  <data name="GamingModeCachedHelp" xml:space="preserve"><value>点击切换。每 30 秒在后台读取一次模式，切换后会再次确认。</value></data>
+  <data name="GamingModeCheckedAt" xml:space="preserve"><value>模式检查时间：{0:HH:mm:ss}</value></data>
+  <data name="DeviceConnections" xml:space="preserve"><value>设备连接通知</value></data>
+  <data name="ShowAnimation" xml:space="preserve"><value>显示动画</value></data>
+  <data name="PreviewConnection" xml:space="preserve"><value>预览连接通知</value></data>
+  <data name="PreviewDisconnection" xml:space="preserve"><value>预览断开通知</value></data>
+  <data name="StartWithWindows" xml:space="preserve"><value>登录 Windows 时自动启动</value></data>
+  <data name="AutoStartError" xml:space="preserve"><value>无法更改自启动设置。
+
+{0}</value></data>
+  <data name="AutomaticUpdates" xml:space="preserve"><value>自动检查更新</value></data>
+  <data name="CheckingUpdates" xml:space="preserve"><value>正在检查更新…</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>检查更新</value></data>
+  <data name="VersionAvailable" xml:space="preserve"><value>有新版本 {0} 可用</value></data>
+  <data name="About" xml:space="preserve"><value>关于</value></data>
+  <data name="AboutText" xml:space="preserve"><value>BT Charge Indicator {0}
+
+在 Windows 系统托盘中显示已配对蓝牙设备的电量。
+
+双击图标可打开蓝牙设置。</value></data>
+  <data name="Exit" xml:space="preserve"><value>退出</value></data>
+  <data name="BluetoothOff" xml:space="preserve"><value>蓝牙已关闭</value></data>
+  <data name="AdapterNotFound" xml:space="preserve"><value>未找到蓝牙适配器</value></data>
+  <data name="BluetoothAccessDenied" xml:space="preserve"><value>蓝牙访问被拒绝</value></data>
+  <data name="DataUnavailable" xml:space="preserve"><value>无法获取数据</value></data>
+  <data name="UpdatedAt" xml:space="preserve"><value>更新时间：{0:HH:mm}</value></data>
+  <data name="ReadingData" xml:space="preserve"><value>正在读取数据…</value></data>
+  <data name="Connected" xml:space="preserve"><value>已连接</value></data>
+  <data name="NotConnected" xml:space="preserve"><value>未连接</value></data>
+  <data name="ConnectionUnknown" xml:space="preserve"><value>连接状态未知</value></data>
+  <data name="DeviceDiagnosticsMenu" xml:space="preserve"><value>设备诊断…</value></data>
+  <data name="Rename" xml:space="preserve"><value>重命名…</value></data>
+  <data name="DeviceName" xml:space="preserve"><value>设备名称</value></data>
+  <data name="RenamePrompt" xml:space="preserve"><value>请输入设备名称，留空可恢复原名称：</value></data>
+  <data name="IncludeInTrayIcon" xml:space="preserve"><value>计入托盘图标电量</value></data>
+  <data name="DeviceLowBatteryNotifications" xml:space="preserve"><value>此设备低电量提醒</value></data>
+  <data name="ShowInList" xml:space="preserve"><value>在列表中显示</value></data>
+  <data name="HiddenDevices" xml:space="preserve"><value>已隐藏的设备（{0}）</value></data>
+  <data name="UnknownDevice" xml:space="preserve"><value>未知设备</value></data>
+  <data name="LowBatteryThreshold" xml:space="preserve"><value>低电量阈值：{0}%</value></data>
+  <data name="RefreshInterval" xml:space="preserve"><value>刷新间隔</value></data>
+  <data name="Seconds30" xml:space="preserve"><value>30 秒</value></data>
+  <data name="Minute1" xml:space="preserve"><value>1 分钟</value></data>
+  <data name="Minutes5" xml:space="preserve"><value>5 分钟</value></data>
+  <data name="TrayIconStyle" xml:space="preserve"><value>托盘图标样式</value></data>
+  <data name="StylePercentage" xml:space="preserve"><value>大号数字</value></data>
+  <data name="StyleBattery" xml:space="preserve"><value>电池</value></data>
+  <data name="StyleRing" xml:space="preserve"><value>圆环</value></data>
+  <data name="StyleSegmentedRing" xml:space="preserve"><value>分段圆环</value></data>
+  <data name="StyleBars" xml:space="preserve"><value>条形</value></data>
+  <data name="StyleVerticalBattery" xml:space="preserve"><value>竖向电池</value></data>
+  <data name="StyleMinimal" xml:space="preserve"><value>无背景数字</value></data>
+  <data name="StyleCapsule" xml:space="preserve"><value>胶囊</value></data>
+  <data name="StyleGradient" xml:space="preserve"><value>渐变</value></data>
+  <data name="StyleGauge" xml:space="preserve"><value>仪表</value></data>
+  <data name="TooltipBluetoothOff" xml:space="preserve"><value>BT Charge Indicator — 蓝牙已关闭</value></data>
+  <data name="TooltipNoDevices" xml:space="preserve"><value>BT Charge Indicator — 未找到设备</value></data>
+  <data name="TooltipBatteryUnavailable" xml:space="preserve"><value>BT Charge Indicator — {0} 个设备，电量不可用</value></data>
+  <data name="LeftShort" xml:space="preserve"><value>左</value></data>
+  <data name="RightShort" xml:space="preserve"><value>右</value></data>
+  <data name="CaseShort" xml:space="preserve"><value>盒</value></data>
+  <data name="ComponentBattery" xml:space="preserve"><value>{0} {1}%</value></data>
+  <data name="NoData" xml:space="preserve"><value>无数据</value></data>
+  <data name="None" xml:space="preserve"><value>无</value></data>
+  <data name="NotSpecified" xml:space="preserve"><value>未指定</value></data>
+  <data name="ConnectedState" xml:space="preserve"><value>已连接</value></data>
+  <data name="NotConnectedState" xml:space="preserve"><value>未连接</value></data>
+  <data name="UnknownState" xml:space="preserve"><value>未知</value></data>
+  <data name="SourceWindows" xml:space="preserve"><value>Windows 电量属性</value></data>
+  <data name="SourceGattComponents" xml:space="preserve"><value>BLE GATT 电池服务（各组件）</value></data>
+  <data name="SourcePlugAndPlay" xml:space="preserve"><value>即插即用设备属性</value></data>
+  <data name="SourceNotFound" xml:space="preserve"><value>未找到电量数据源</value></data>
+  <data name="Unspecified" xml:space="preserve"><value>未指定</value></data>
+  <data name="DeviceDiagnostics" xml:space="preserve"><value>蓝牙设备诊断</value></data>
+  <data name="DiagnosticReport" xml:space="preserve"><value>应用版本：{0}
+Windows：{1}
+设备型号 (VID:PID)：{2}
+适配器型号 (VID:PID)：{3}
+连接：{4}
+读取状态：{5}
+上次电量：{6}
+测量时间 (UTC)：{7}
+来源：{8}
+读取结果：{9}</value></data>
+  <data name="UpdatePrompt" xml:space="preserve"><value>发现新版本 {0}。是否打开下载页面？</value></data>
+  <data name="UpdateTitle" xml:space="preserve"><value>BT Charge Indicator 更新</value></data>
+  <data name="UpdateAvailableTitle" xml:space="preserve"><value>BT Charge Indicator 有更新</value></data>
+  <data name="UpdateAvailableBody" xml:space="preserve"><value>新版本 {0} 可供下载。</value></data>
+  <data name="OpenPage" xml:space="preserve"><value>打开页面</value></data>
+  <data name="UpToDate" xml:space="preserve"><value>当前已是最新版本。</value></data>
+  <data name="UpdateCheckError" xml:space="preserve"><value>无法检查更新。
+
+{0}</value></data>
+  <data name="OpenLinkError" xml:space="preserve"><value>无法打开链接。
+
+{0}</value></data>
+  <data name="EnableBluetooth" xml:space="preserve"><value>请开启蓝牙以获取数据</value></data>
+  <data name="WindowsDeniedBluetooth" xml:space="preserve"><value>Windows 拒绝了蓝牙访问</value></data>
+  <data name="DeviceReadError" xml:space="preserve"><value>无法读取蓝牙设备</value></data>
+  <data name="NoPairedDevices" xml:space="preserve"><value>未找到已配对设备</value></data>
+  <data name="LowBatteryTitle" xml:space="preserve"><value>蓝牙设备电量不足</value></data>
+  <data name="OpenBluetooth" xml:space="preserve"><value>打开蓝牙设置</value></data>
+  <data name="BluetoothSettingsError" xml:space="preserve"><value>无法打开蓝牙设置。
+
+{0}</value></data>
+  <data name="LowLatencyTitle" xml:space="preserve"><value>游戏模式 / 低延迟</value></data>
+  <data name="LowLatencyHelp" xml:space="preserve"><value>Windows 无法强制耳机进入游戏模式。请在耳机上或厂商应用中开启。
+
+如需在 Windows 11 中降低延迟，可检查蓝牙 LE Audio：
+1. 打开「蓝牙和设备」→「设备」。
+2. 开启「在可用时使用 LE Audio」。
+
+只有蓝牙适配器、驱动和耳机均支持时，才会出现此选项。是否打开蓝牙设置？</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="ConnectionCaption" xml:space="preserve"><value>已连接</value></data>
+  <data name="DisconnectionCaption" xml:space="preserve"><value>已断开</value></data>
+  <data name="ConnectionBattery" xml:space="preserve"><value>蓝牙 · 电量 {0}%</value></data>
+  <data name="BluetoothDevice" xml:space="preserve"><value>蓝牙设备</value></data>
+  <data name="Snooze15" xml:space="preserve"><value>15 分钟</value></data>
+  <data name="Snooze60" xml:space="preserve"><value>1 小时</value></data>
+  <data name="Snooze180" xml:space="preserve"><value>3 小时</value></data>
+  <data name="Snooze" xml:space="preserve"><value>稍后提醒</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>关闭</value></data>
+  <data name="AppPathError" xml:space="preserve"><value>无法确定应用程序路径。</value></data>
+  <data name="AutoStartRegistryError" xml:space="preserve"><value>无法打开 Windows 自启动注册表项。</value></data>
+  <data name="Language" xml:space="preserve"><value>语言 / Language</value></data>
+  <data name="LanguageAuto" xml:space="preserve"><value>自动（跟随 Windows）</value></data>
+  <data name="LanguageRussian" xml:space="preserve"><value>Русский（俄语）</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English（英语）</value></data>
+  <data name="TraySource" xml:space="preserve"><value>托盘读数</value></data>
+  <data name="TrayMinimum" xml:space="preserve"><value>当前最低电量</value></data>
+  <data name="ChooseAgain" xml:space="preserve"><value>所选设备不可用，请重新选择。</value></data>
+  <data name="CurrentReading" xml:space="preserve"><value>当前电量</value></data>
+  <data name="LastKnown" xml:space="preserve"><value>上次电量</value></data>
+  <data name="CopyDiagnostics" xml:space="preserve"><value>复制诊断信息</value></data>
+  <data name="ClipboardUnavailable" xml:space="preserve"><value>剪贴板不可用</value></data>
+  <data name="SeparateIcons" xml:space="preserve"><value>为每个设备显示独立图标</value></data>
+  <data name="ChooseTrayDevices" xml:space="preserve"><value>最多选择三个设备</value></data>
+  <data name="NoSelectedOnline" xml:space="preserve"><value>所选设备均未连接</value></data>
+  <data name="InheritThreshold" xml:space="preserve"><value>使用全局阈值</value></data>
+  <data name="Devices" xml:space="preserve"><value>设备</value></data>
+  <data name="AppSettings" xml:space="preserve"><value>设置</value></data>
+  <data name="General" xml:space="preserve"><value>常规</value></data>
+  <data name="Appearance" xml:space="preserve"><value>外观</value></data>
+  <data name="Notifications" xml:space="preserve"><value>通知</value></data>
+  <data name="PanelTheme" xml:space="preserve"><value>应用主题</value></data>
+  <data name="SystemTheme" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="LightTheme" xml:space="preserve"><value>浅色</value></data>
+  <data name="DarkTheme" xml:space="preserve"><value>深色</value></data>
+  <data name="IncludeCase" xml:space="preserve"><value>托盘图标计入充电盒电量</value></data>
+  <data name="PreferredDevice" xml:space="preserve"><value>优先显示的设备</value></data>
+  <data name="Lowest" xml:space="preserve"><value>已连接设备的最低电量</value></data>
+  <data name="ConnectedCount" xml:space="preserve"><value>已连接 · {0}</value></data>
+  <data name="OfflineCount" xml:space="preserve"><value>未连接 ({0})</value></data>
+  <data name="LeftBud" xml:space="preserve"><value>左耳</value></data>
+  <data name="RightBud" xml:space="preserve"><value>右耳</value></data>
+  <data name="BatteryCase" xml:space="preserve"><value>充电盒</value></data>
+  <data name="LowLabel" xml:space="preserve"><value>电量低</value></data>
+  <data name="RefreshShort" xml:space="preserve"><value>刷新</value></data>
+  <data name="Updating" xml:space="preserve"><value>正在刷新…</value></data>
+  <data name="NoConnected" xml:space="preserve"><value>暂无已连接的设备</value></data>
+  <data name="NoIncluded" xml:space="preserve"><value>未选择托盘设备</value></data>
+  <data name="BatteryLimit" xml:space="preserve"><value>低电量阈值</value></data>
+  <data name="TrayFallback" xml:space="preserve"><value>设备不可用时，显示已连接设备中的最低电量。</value></data>
+  <data name="Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="PanelPreview" xml:space="preserve"><value>预览面板</value></data>
+  <data name="ConnectionCards" xml:space="preserve"><value>连接和断开提示卡片</value></data>
+  <data name="QuietFullscreen" xml:space="preserve"><value>全屏游戏和演示时暂停提醒</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>电量通知声音</value></data>
+  <data name="History" xml:space="preserve"><value>历史记录</value></data>
+  <data name="Level" xml:space="preserve"><value>电量</value></data>
+  <data name="Forecast" xml:space="preserve"><value>预计剩余使用时间</value></data>
+  <data name="EstimatedRuntime" xml:space="preserve"><value>约剩 {0} 小时 {1:00} 分钟</value></data>
+  <data name="EstimatePending" xml:space="preserve"><value>至少记录 15 分钟，且电量下降两次、累计下降至少 3% 后可估算。</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>此时段暂无测量数据</value></data>
+  <data name="HistoryStart" xml:space="preserve"><value>新的电量读数将自动显示在这里。</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>测量数据在本机最多保留 90 天。</value></data>
+  <data name="Period" xml:space="preserve"><value>时间范围</value></data>
+  <data name="OneHour" xml:space="preserve"><value>最近一小时</value></data>
+  <data name="OneDay" xml:space="preserve"><value>最近 24 小时</value></data>
+  <data name="OneWeek" xml:space="preserve"><value>最近 7 天</value></data>
+  <data name="Charging" xml:space="preserve"><value>正在充电</value></data>
+  <data name="NotCharging" xml:space="preserve"><value>未充电</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>无法保存设置。退出后更改可能丢失，请检查用户文件夹的写入权限。</value></data>
+  <data name="ExportCsv" xml:space="preserve"><value>导出 CSV</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>清除设备历史记录</value></data>
+  <data name="ClearHistoryPrompt" xml:space="preserve"><value>确定删除 {0} 的全部历史记录吗？设置和上次读数将保留。</value></data>
+  <data name="HistoryWriteFailed" xml:space="preserve"><value>无法写入文件，请检查可用空间和文件夹权限。</value></data>
+  <data name="ColorLow" xml:space="preserve"><value>低</value></data>
+  <data name="ColorMedium" xml:space="preserve"><value>中</value></data>
+  <data name="ColorHigh" xml:space="preserve"><value>高</value></data>
+  <data name="ResetColors" xml:space="preserve"><value>重置</value></data>
+  <data name="FullChargeNotifications" xml:space="preserve"><value>电量达到 100% 时通知</value></data>
+  <data name="FullChargeTitle" xml:space="preserve"><value>已充满</value></data>
+  <data name="InheritInterval" xml:space="preserve"><value>使用全局间隔</value></data>
+  <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B 打开面板 · Ctrl+Alt+R 刷新</value></data>
+  <data name="HotkeysBusy" xml:space="preserve"><value>快捷键已被占用，两个快捷键均已停用。</value></data>
+  <data name="AutomaticInstall" xml:space="preserve"><value>退出时自动安装更新</value></data>
+  <data name="InstallPrompt" xml:space="preserve"><value>下载 {0} 并在退出时安装吗？可以在托盘菜单中取消。</value></data>
+  <data name="InstallReady" xml:space="preserve"><value>{0} 将在退出时安装，可从托盘菜单取消。</value></data>
+  <data name="CancelUpdate" xml:space="preserve"><value>取消安装 {0}</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>无法安装更新。请检查文件夹权限或手动下载新版本。</value></data>
+  <data name="ReadFailedSingle" xml:space="preserve"><value>设备无响应</value></data>
+  <data name="ReadFailedCached" xml:space="preserve"><value>设备无响应 · 上次电量</value></data>
+  <data name="PanelTitle" xml:space="preserve"><value>设备电量</value></data>
+  <data name="GeneralSubtitle" xml:space="preserve"><value>设置语言、刷新间隔和启动选项。</value></data>
+  <data name="AppearanceSubtitle" xml:space="preserve"><value>自定义设备面板和托盘图标。</value></data>
+  <data name="DevicesSubtitle" xml:space="preserve"><value>为每个设备设置读数和提醒。</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>设置提醒时间和通知声音。</value></data>
+  <data name="HistorySubtitle" xml:space="preserve"><value>查看设备的电量变化和预计使用时间。</value></data>
+  <data name="PreferencesGroup" xml:space="preserve"><value>语言和刷新</value></data>
+  <data name="StartupGroup" xml:space="preserve"><value>启动和更新</value></data>
+  <data name="LinksGroup" xml:space="preserve"><value>快捷入口</value></data>
+  <data name="TrayGroup" xml:space="preserve"><value>主图标</value></data>
+  <data name="DeviceGroup" xml:space="preserve"><value>设备偏好设置</value></data>
+  <data name="BatteryGroup" xml:space="preserve"><value>电量提醒</value></data>
+  <data name="BehaviorGroup" xml:space="preserve"><value>声音和连接卡片</value></data>
+  <data name="ExamplesGroup" xml:space="preserve"><value>预览通知</value></data>
+  <data name="HistoryRange" xml:space="preserve"><value>设备和时间范围</value></data>
+  <data name="IconGroup" xml:space="preserve"><value>托盘图标</value></data>
+  <data name="LanguageChinese" xml:space="preserve"><value>简体中文</value></data>
+  <data name="ForestTheme" xml:space="preserve"><value>森林</value></data>
+  <data name="PlumTheme" xml:space="preserve"><value>紫莓</value></data>
+  <data name="DawnTheme" xml:space="preserve"><value>晨曦</value></data>
+  <data name="Widget" xml:space="preserve"><value>桌面小组件</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>显示桌面小组件</value></data>
+  <data name="WidgetSubtitle" xml:space="preserve"><value>拖动标题栏即可移动桌面小组件。</value></data>
+  <data name="WidgetPin" xml:space="preserve"><value>始终置顶</value></data>
+  <data name="WidgetReset" xml:space="preserve"><value>重置位置</value></data>
+  <data name="WidgetCompact" xml:space="preserve"><value>紧凑模式</value></data>
+  <data name="WidgetDrag" xml:space="preserve"><value>拖动标题栏移动</value></data>
+  <data name="WidgetLocation" xml:space="preserve"><value>显示和位置</value></data>
+  <data name="WidgetTip" xml:space="preserve"><value>点击设备即可打开其设置。</value></data>
+  <data name="HideWidget" xml:space="preserve"><value>隐藏小组件</value></data>
+  <data name="MonthRange" xml:space="preserve"><value>最近 30 天</value></data>
+  <data name="QuarterRange" xml:space="preserve"><value>最近 90 天</value></data>
+  <data name="DrainRate" xml:space="preserve"><value>平均耗电</value></data>
+  <data name="ObservedRun" xml:space="preserve"><value>最近使用</value></data>
+  <data name="LeftRate" xml:space="preserve"><value>左耳</value></data>
+  <data name="RightRate" xml:space="preserve"><value>右耳</value></data>
+  <data name="RateValue" xml:space="preserve"><value>{0:0.#}%/小时</value></data>
+  <data name="RunValue" xml:space="preserve"><value>{0} 小时 {1:00} 分钟</value></data>
+  <data name="TimeToFull" xml:space="preserve"><value>约 {0} 小时 {1:00} 分钟后充满</value></data>
+  <data name="GraphMode" xml:space="preserve"><value>曲线</value></data>
+  <data name="AllTrends" xml:space="preserve"><value>充放电</value></data>
+  <data name="DischargingOnly" xml:space="preserve"><value>仅放电</value></data>
+  <data name="ChargingOnly" xml:space="preserve"><value>仅充电</value></data>
+  <data name="NoTrend" xml:space="preserve"><value>此模式下暂无变化</value></data>
+  <data name="StatisticsHint" xml:space="preserve"><value>最近使用仅统计所选时段内两次充电之间的实际使用时间。</value></data>
+  <data name="SmartAlerts" xml:space="preserve"><value>智能提醒</value></data>
+  <data name="RuntimeWarning" xml:space="preserve"><value>预计剩余 30 分钟时提醒</value></data>
+  <data name="BalanceWarning" xml:space="preserve"><value>左右耳电量相差 15 个百分点时提醒</value></data>
+  <data name="SmartTitle" xml:space="preserve"><value>设备电量提醒</value></data>
+  <data name="RuntimeMessage" xml:space="preserve"><value>预计剩余 {0} 分钟</value></data>
+  <data name="BalanceMessage" xml:space="preserve"><value>左耳 {0}% · 右耳 {1}%</value></data>
+  <data name="QuietHours" xml:space="preserve"><value>免打扰</value></data>
+  <data name="ScheduleOn" xml:space="preserve"><value>定时暂停通知</value></data>
+  <data name="QuietFrom" xml:space="preserve"><value>开始</value></data>
+  <data name="QuietTo" xml:space="preserve"><value>结束</value></data>
+  <data name="ScheduleNote" xml:space="preserve"><value>使用本地时间。开始和结束时间相同表示全天免打扰。</value></data>
+  <data name="DeviceTone" xml:space="preserve"><value>电量提醒声音</value></data>
+  <data name="ToneDefault" xml:space="preserve"><value>Windows 默认</value></data>
+  <data name="ToneSilent" xml:space="preserve"><value>静音</value></data>
+  <data name="ToneMessage" xml:space="preserve"><value>消息</value></data>
+  <data name="ToneMail" xml:space="preserve"><value>邮件</value></data>
+  <data name="ToneReminder" xml:space="preserve"><value>提醒</value></data>
+  <data name="ToneSms" xml:space="preserve"><value>短信</value></data>
+  <data name="DeviceWarningAlerts" xml:space="preserve"><value>低电量及智能提醒</value></data>
+  <data name="ForecastCharging" xml:space="preserve"><value>预计充满时间</value></data>
+</root>

@@ -454,7 +454,7 @@ Windows: {1}
   <data name="EstimatePending" xml:space="preserve"><value>Для прогноза нужно от 15 мин и два снижения заряда суммарно от 3%.</value></data>
   <data name="EmptyHistory" xml:space="preserve"><value>За этот период нет измерений</value></data>
   <data name="HistoryStart" xml:space="preserve"><value>Свежие показания появятся здесь автоматически.</value></data>
-  <data name="LogRetention" xml:space="preserve"><value>Измерения хранятся на этом компьютере 7 дней.</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>Измерения хранятся на этом компьютере до 90 дней.</value></data>
   <data name="Period" xml:space="preserve"><value>Период</value></data>
   <data name="OneHour" xml:space="preserve"><value>Последний час</value></data>
   <data name="OneDay" xml:space="preserve"><value>Последние 24 часа</value></data>
@@ -482,4 +482,69 @@ Windows: {1}
   <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить обновление. Проверьте права на запись или скачайте релиз вручную.</value></data>
   <data name="ReadFailedSingle" xml:space="preserve"><value>Устройство не ответило</value></data>
   <data name="ReadFailedCached" xml:space="preserve"><value>Устройство не ответило · Последнее известное</value></data>
+  <data name="PanelTitle" xml:space="preserve"><value>Заряд устройств</value></data>
+  <data name="GeneralSubtitle" xml:space="preserve"><value>Язык, частота обновления и запуск вместе с Windows.</value></data>
+  <data name="AppearanceSubtitle" xml:space="preserve"><value>Настройте вид панели устройств и значков в трее.</value></data>
+  <data name="DevicesSubtitle" xml:space="preserve"><value>Выберите устройство и настройте его показания и уведомления.</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>Выберите события, о которых хотите получать уведомления.</value></data>
+  <data name="HistorySubtitle" xml:space="preserve"><value>Динамика заряда и прогноз времени работы устройства.</value></data>
+  <data name="PreferencesGroup" xml:space="preserve"><value>Язык и обновление данных</value></data>
+  <data name="StartupGroup" xml:space="preserve"><value>Запуск и обновления</value></data>
+  <data name="LinksGroup" xml:space="preserve"><value>Быстрый доступ</value></data>
+  <data name="TrayGroup" xml:space="preserve"><value>Основной значок</value></data>
+  <data name="DeviceGroup" xml:space="preserve"><value>Параметры устройства</value></data>
+  <data name="BatteryGroup" xml:space="preserve"><value>Уровень заряда</value></data>
+  <data name="BehaviorGroup" xml:space="preserve"><value>Звук и карточки подключения</value></data>
+  <data name="ExamplesGroup" xml:space="preserve"><value>Предпросмотр уведомлений</value></data>
+  <data name="HistoryRange" xml:space="preserve"><value>Устройство и период</value></data>
+  <data name="IconGroup" xml:space="preserve"><value>Значок в трее</value></data>
+  <data name="LanguageChinese" xml:space="preserve"><value>简体中文</value></data>
+  <data name="ForestTheme" xml:space="preserve"><value>Лес</value></data>
+  <data name="PlumTheme" xml:space="preserve"><value>Слива</value></data>
+  <data name="DawnTheme" xml:space="preserve"><value>Рассвет</value></data>
+  <data name="Widget" xml:space="preserve"><value>Виджет</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>Виджет на рабочем столе</value></data>
+  <data name="WidgetSubtitle" xml:space="preserve"><value>Перетащите виджет за заголовок в удобное место.</value></data>
+  <data name="WidgetPin" xml:space="preserve"><value>Поверх всех окон</value></data>
+  <data name="WidgetReset" xml:space="preserve"><value>Вернуть в угол экрана</value></data>
+  <data name="WidgetCompact" xml:space="preserve"><value>Компактный вид</value></data>
+  <data name="WidgetDrag" xml:space="preserve"><value>Перетащите за заголовок</value></data>
+  <data name="WidgetLocation" xml:space="preserve"><value>Вид и положение</value></data>
+  <data name="WidgetTip" xml:space="preserve"><value>Нажмите на устройство, чтобы открыть его настройки.</value></data>
+  <data name="HideWidget" xml:space="preserve"><value>Скрыть виджет</value></data>
+  <data name="MonthRange" xml:space="preserve"><value>Последние 30 дней</value></data>
+  <data name="QuarterRange" xml:space="preserve"><value>Последние 90 дней</value></data>
+  <data name="DrainRate" xml:space="preserve"><value>Ср. разряд</value></data>
+  <data name="ObservedRun" xml:space="preserve"><value>Последний цикл</value></data>
+  <data name="LeftRate" xml:space="preserve"><value>Левый наушник</value></data>
+  <data name="RightRate" xml:space="preserve"><value>Правый наушник</value></data>
+  <data name="RateValue" xml:space="preserve"><value>{0:0.#}%/ч</value></data>
+  <data name="RunValue" xml:space="preserve"><value>{0} ч {1:00} мин</value></data>
+  <data name="TimeToFull" xml:space="preserve"><value>До 100% ≈ {0} ч {1:00} мин</value></data>
+  <data name="GraphMode" xml:space="preserve"><value>График</value></data>
+  <data name="AllTrends" xml:space="preserve"><value>Заряд и разряд</value></data>
+  <data name="DischargingOnly" xml:space="preserve"><value>Только разряд</value></data>
+  <data name="ChargingOnly" xml:space="preserve"><value>Только зарядка</value></data>
+  <data name="NoTrend" xml:space="preserve"><value>Нет изменений для этого режима</value></data>
+  <data name="StatisticsHint" xml:space="preserve"><value>Цикл — время работы между зарядками за выбранный период.</value></data>
+  <data name="SmartAlerts" xml:space="preserve"><value>Умные уведомления</value></data>
+  <data name="RuntimeWarning" xml:space="preserve"><value>Оповещать за 30 минут до разряда</value></data>
+  <data name="BalanceWarning" xml:space="preserve"><value>Разница заряда наушников от 15 п. п.</value></data>
+  <data name="SmartTitle" xml:space="preserve"><value>Заряд устройства</value></data>
+  <data name="RuntimeMessage" xml:space="preserve"><value>До разряда ≈ {0} мин</value></data>
+  <data name="BalanceMessage" xml:space="preserve"><value>Левый {0}% · Правый {1}%</value></data>
+  <data name="QuietHours" xml:space="preserve"><value>Не беспокоить</value></data>
+  <data name="ScheduleOn" xml:space="preserve"><value>Пауза уведомлений по расписанию</value></data>
+  <data name="QuietFrom" xml:space="preserve"><value>Начало</value></data>
+  <data name="QuietTo" xml:space="preserve"><value>Окончание</value></data>
+  <data name="ScheduleNote" xml:space="preserve"><value>Местное время. Одинаковые часы означают паузу на весь день.</value></data>
+  <data name="DeviceTone" xml:space="preserve"><value>Звук оповещений</value></data>
+  <data name="ToneDefault" xml:space="preserve"><value>Стандартный Windows</value></data>
+  <data name="ToneSilent" xml:space="preserve"><value>Без звука</value></data>
+  <data name="ToneMessage" xml:space="preserve"><value>Сообщение</value></data>
+  <data name="ToneMail" xml:space="preserve"><value>Почта</value></data>
+  <data name="ToneReminder" xml:space="preserve"><value>Напоминание</value></data>
+  <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="DeviceWarningAlerts" xml:space="preserve"><value>Низкий заряд и умные уведомления</value></data>
+  <data name="ForecastCharging" xml:space="preserve"><value>Прогноз до полной зарядки</value></data>
 </root>

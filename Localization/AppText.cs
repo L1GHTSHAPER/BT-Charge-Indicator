@@ -17,7 +17,13 @@ internal static class AppText
         {
             AppLanguage.Russian => "ru",
             AppLanguage.English => "en",
-            _ => windowsCulture.TwoLetterISOLanguageName == "ru" ? "ru" : "en"
+            AppLanguage.Chinese => "zh-CN",
+            _ => windowsCulture.TwoLetterISOLanguageName switch
+            {
+                "ru" => "ru",
+                "zh" => "zh-CN",
+                _ => "en"
+            }
         });
 
     public static void Apply(AppLanguage language)

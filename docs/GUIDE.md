@@ -6,25 +6,35 @@
 
 By default the icon shows the lowest available charge among connected devices. Hover to see the source. A question mark indicates no eligible reading. **Settings → Devices** lets you prioritize a device. If it disconnects, the icon falls back to other devices. Priority resumes when the same device key returns. **Appearance** controls the panel theme, case inclusion and optional individual device icons. Ignoring a case affects tray readings only.
 
-The app theme follows Windows by default. Selecting Light or Dark under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
+The app theme follows Windows by default. Selecting Light, Dark, Forest, Plum or Dawn under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
 
-![Light settings window](settings-light.png)
+In the 2.0 preview, click the device card to jump to **Settings → Devices** with that device selected. The reading below its name includes the source and local measurement time when available. The gaming switch remains a separate control.
+
+![Theme selection and tray appearance in the 2.0 preview](settings-light.png)
+
+### Desktop widget
+
+Use **Desktop widget** from the tray menu or settings. Drag its header to move it, click the pin to keep it above other windows and use the close button to hide it. The widget remembers its position and supports a compact view. Click a device to open its settings. A gray value prefixed with ~ is a previous reading. The widget uses the same device scans as the panel.
 
 ### Charging and runtime
 
 When a compatible report includes charging flags, the panel shows the state separately for each earbud and the case. Missing flags stay unknown. Disconnected devices and last-known percentages do not indicate live charging. The flags come from [Google Fast Pair](https://developers.google.com/nearby/fast-pair/specifications/extensions/batterynotification), [Nothing/CMF companion packets](https://github.com/SoaOaoS/something-x/blob/main/nothing_app/protocol.py) and [AirPods proximity advertisements](https://github.com/f-fritz/ha-airpods-bridge). Availability varies by firmware and connection state.
 
-![Example of charging indicators and estimated runtime using sample data](charging-status.png)
+![Component charging indicators in the 2.0 panel](battery-panel-dark.png)
 
-Open the graph icon or **Settings → History** to see the last hour, day or week. Hover over a measurement to read its time and value. Each device has its own timeline. The app records new measurements locally and leaves gaps between sessions. Windows properties without timestamps may only produce a measurement when the value changes.
+Open the graph icon or **Settings → History** to see the last hour, day, 7 days, 30 days or 90 days. Hover over a measurement to read its time and value. Each device has its own timeline. The app records new measurements locally and leaves gaps between sessions. Windows properties without timestamps may only produce a measurement when the value changes.
 
 Runtime is an estimate at the recent discharge rate. It needs at least 15 minutes of measurements and two drops totaling three percentage points or more. For earbuds it uses the lower available earbud charge, excluding the case. Charging, rising levels, stale measurements and session changes interrupt the estimate.
+
+The summary covers the selected period. Average drain uses percentage points lost per observed hour and excludes charging and gaps. Last run is the most recent continuous discharge segment, possibly only part of a cycle. The graph can show all levels or just rising or falling intervals. The summary and CSV still use the entire selected period.
+
+Time to full uses a recent rise of at least three percentage points over at least five minutes and two increases. It uses the lower available earbud level and excludes the case. This estimate may change as charging slows down. Measurements are stored locally for up to 90 days. Older versions cannot recover measurements already pruned.
 
 ![History screen with sample earbud and case measurements](charge-history.png)
 
 ### Export or clear history (1.11)
 
-In **Settings → History**, select a device and time range. Scroll below the chart for **Export CSV**. The file contains only the displayed samples with UTC timestamps, charge levels, charging flags, source and session boundaries. Empty fields indicate unknown values. Device names and addresses are omitted.
+In **Settings → History**, select a device and time range. Scroll below the chart for **Export CSV**. The file includes all samples in the selected period with UTC timestamps, charge levels, charging flags, source and session boundaries. Empty fields indicate unknown values. Device names and addresses are omitted.
 
 **Clear device history** asks for confirmation and clears all periods for the selected device. Preferences and the last known reading are stored separately. Recording resumes with the next new measurement.
 
@@ -34,11 +44,17 @@ For compatible connected Nothing/CMF headphones and UGREEN Studio Pro (HP206), u
 
 ### Language and notifications
 
-The app uses Russian when the Windows display language is Russian and English for other display languages. Select **Language / Язык → Automatic (Windows), Русский, or English** under **Settings → General** to choose a language. The selection is saved and applies immediately to menus, dialogs, new Windows notifications, and active connection cards. Device names stay as you entered them. Windows owns the generic buttons in its standard message boxes.
+Automatic mode follows Russian or Chinese Windows display languages and defaults to English otherwise. Select **Language → Automatic (Windows), Русский, English or 简体中文** under **Settings → General** to choose a language. The selection is saved and applies immediately to menus, dialogs, new Windows notifications, and active connection cards. Device names stay as you entered them. Windows owns the generic buttons in its standard message boxes.
 
 Choose a style from **Tray icon style / Вид значка в трее** under **Settings → Appearance**. The selection is saved automatically. A question mark indicates an unavailable reading.
 
 ![Ten tray icon styles on dark and light backgrounds, at 32 and 16 pixels](tray-icon-styles.png)
+
+### Smart alerts
+
+Under **Notifications**, enable either a warning at 30 minutes of estimated runtime or a 15-percentage-point difference between earbuds. Both require a current reading. The imbalance check skips charging and missing earbuds. A warning can repeat after the estimate exceeds 35 minutes or the gap drops below 10 points. Quiet hours use the local clock and can cross midnight. Equal start and end hours pause alerts all day.
+
+Under **Devices**, choose a Windows notification sound for each device or silence it. Turning off the global battery sound overrides these choices. Actual sounds depend on Windows settings.
 
 ### Tray colors and full charge alerts
 

@@ -22,6 +22,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly SmartAlerts _smart = new();
     private readonly FullChargeTracker _fullCharge = new();
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
     private BatteryFlyout? _flyout;
@@ -159,6 +160,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 _history.EndSessions();
                 _gamingSessions.Clear();
                 _fullCharge.Clear();
+                _smart.Clear();
                 _log.EndAll();
                 _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
@@ -176,8 +178,10 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (Environment.TickCount64 >= _nextViewRefresh)
             {
                 _nextViewRefresh = Environment.TickCount64 + 15_000;
+                if (_settings.QuietHours && _settings.IsQuietAt(DateTime.Now) && _connectionNotifications.IsBusy)
+                    _connectionNotifications.Clear();
                 UpdatePanel();
-                if (_preferences is { Visible: true, ActivePage: 4 }) _devicesChanged?.Invoke();
+                if (_preferences is { Visible: true, ActivePage: 2 or 4 }) _devicesChanged?.Invoke();
             }
             var changes = (BluetoothDeviceChangeKind)Interlocked.Exchange(ref _pendingDeviceChanges, 0);
             _deviceChangeRefreshPending |= changes != BluetoothDeviceChangeKind.None;
@@ -247,6 +251,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _history.EndSessions();
                 _fullCharge.Clear();
+                _smart.Clear();
                 _log.EndAll();
             }
             _handledBoundary = boundary;
@@ -254,6 +259,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _history.ForgetMissing(result.Devices.Select(GetDeviceKey));
                 _fullCharge.Retain(result.Devices.Select(GetDeviceKey));
+                _smart.Retain(result.Devices.Select(GetDeviceKey));
                 foreach (var missing in _log.Keys.Except(result.Devices.Select(GetDeviceKey), StringComparer.OrdinalIgnoreCase))
                     _log.EndSession(missing);
                 var saveReadings = false;
@@ -265,6 +271,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                         _history.EndSession(key, connectedAt);
                         _gamingSessions.End(key);
                         _fullCharge.Forget(key);
+                        _smart.Forget(key);
                         _log.EndSession(key);
                     }
                     else if (d.IsConnected == true && deferred is not null && deferred.TryGetValue(key, out var previous))
@@ -331,7 +338,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private bool QuietMode => _settings.QuietFullscreen && DesktopNotificationService.IsFullscreenOrPresenting();
+    private bool QuietMode => _settings.IsQuietAt(DateTime.Now) || _settings.QuietFullscreen && DesktopNotificationService.IsFullscreenOrPresenting();
 
     private void ShowConnectionNotifications()
     {
@@ -443,6 +450,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         bluetoothSettingsItem.Click += (_, _) => OpenBluetoothSettings();
         menu.Items.Add(bluetoothSettingsItem);
 
+        var widgetItem = new ToolStripMenuItem(AppText.Get("Widget")) { Checked = _settings.WidgetVisible };
+        widgetItem.Click += (_, _) =>
+        {
+            _settings.WidgetVisible = !_settings.WidgetVisible;
+            SaveWidget();
+        };
+        menu.Items.Add(widgetItem);
+
         var settingsItem = new ToolStripMenuItem(AppText.Get("AppSettings") + "…");
         settingsItem.Click += (_, _) => ShowSettings();
         menu.Items.Add(settingsItem);
@@ -542,7 +557,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         };
         item.DropDownItems.Add(trayItem);
 
-        var notificationItem = new ToolStripMenuItem(AppText.Get("DeviceLowBatteryNotifications"))
+        var notificationItem = new ToolStripMenuItem(AppText.Get("DeviceWarningAlerts"))
         {
             CheckOnClick = true,
             Checked = preferences.LowBatteryNotifications
@@ -944,14 +959,24 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private void UpdatePanel()
     {
-        if (!_isExiting && _flyout is { Visible: true }) _flyout.UpdateState(GetPanelState());
+        if (_isExiting) return;
+        if (!_settings.WidgetVisible) _widget?.Hide();
+        if (!_settings.WidgetVisible && _flyout is not { Visible: true }) return;
+        var state = GetPanelState();
+        if (_flyout is { Visible: true }) _flyout.UpdateState(state);
+        if (_settings.WidgetVisible) UpdateWidget(state);
     }
 
     private string? EstimateFor(BluetoothBatteryDevice device)
     {
-        if (!IsCurrent(device) || _log.Estimate(GetDeviceKey(device), DateTimeOffset.UtcNow) is not { } time)
-            return null;
-        return AppText.Format("EstimatedRuntime", (int)time.TotalHours, time.Minutes);
+        if (!IsCurrent(device)) return null;
+        var key = GetDeviceKey(device);
+        var now = DateTimeOffset.UtcNow;
+        if (_log.UntilFull(key, now) is { } full)
+            return AppText.Format("TimeToFull", (int)full.TotalHours, full.Minutes);
+        if (_log.Estimate(key, now) is { } time)
+            return AppText.Format("EstimatedRuntime", (int)time.TotalHours, time.Minutes);
+        return null;
     }
 
     private void NotifyIcon_MouseClick(object? sender, MouseEventArgs e)
@@ -972,7 +997,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _connectionNotifications.Clear();
         if (_flyout is null || _flyout.IsDisposed)
             _flyout = new BatteryFlyout(ShowSettings, () => _ = RefreshAsync(true),
-                OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory);
+                OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory, OpenDeviceSettings);
         _flyout.Present(GetPanelState(), anchor);
     }
 
@@ -1029,6 +1054,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _notifyIcon.ContextMenuStrip = null;
         _trayMenu.Dispose();
         _notifyIcon.Dispose();
+        _widget?.Dispose();
         _flyout?.Dispose();
         _preferences?.Dispose();
         _appLogo.Dispose();

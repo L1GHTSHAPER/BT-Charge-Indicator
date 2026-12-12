@@ -12,20 +12,20 @@ internal sealed class TrayPaletteEditor : FlowLayoutPanel
     {
         _palette = palette;
         _changed = changed;
-        Size = new Size(502, 55);
+        Size = new Size(SettingsWindow.RowWidth + 6, 51);
         Margin = Padding.Empty;
         WrapContents = false;
         AddColor("ColorLow", p => p.Low, rgb => _palette with { Low = rgb });
         AddColor("ColorMedium", p => p.Medium, rgb => _palette with { Medium = rgb });
         AddColor("ColorHigh", p => p.High, rgb => _palette with { High = rgb });
-        var reset = new SurfaceButton { Text = AppText.Get("ResetColors"), Width = 103 };
+        var reset = new SurfaceButton { Text = AppText.Get("ResetColors"), Width = 126 };
         reset.Click += (_, _) => Apply(TrayPalette.Default);
         Controls.Add(reset);
     }
 
     private void AddColor(string label, Func<TrayPalette, int> get, Func<int, TrayPalette> update)
     {
-        var button = new Swatch(() => get(_palette)) { Text = AppText.Get(label), Width = 121 };
+        var button = new Swatch(() => get(_palette)) { Text = AppText.Get(label), Width = 134 };
         button.Click += (_, _) =>
         {
             using var dialog = new ColorDialog { FullOpen = true, Color = TrayPalette.Opaque(get(_palette)) };

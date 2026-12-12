@@ -21,6 +21,12 @@ internal static class ChargeLogTests
             };
         try
         {
+            var archive = new ChargeLog(file);
+            for (int i=5000; i>0; i--) archive.Record("archive", Sample(i * 25, 75), now);
+            archive.Save(now);
+            var migrated = new ChargeLog(file);
+            Check(migrated.Samples("archive").Count == 5000, "90-day archive no longer truncated at 4096 samples");
+            Check(migrated.TryClear("archive"), "Archive remains clearable");
             log.Record("a", Sample(35,95) with { Attempt = ReadingAttempt.Cached }, now);
             log.Record("a", Sample(33,91) with { ReadFailed = true }, now);
             log.Record("a", Sample(31,90) with { LastKnownOnly = true }, now);
@@ -35,8 +41,10 @@ internal static class ChargeLogTests
             log.Save(now);
             var restored = new ChargeLog(file);
             Check(restored.Samples("A").Count == 3 && restored.Estimate("a", now) is null, "Persistence without stale forecast");
-            restored.Save(now.AddDays(8));
-            Check(restored.Samples("a").Count == 0, "Seven-day retention");
+            restored.Save(now.AddDays(89));
+            Check(restored.Samples("a").Count == 3, "Older readings retained across the 30-day range");
+            restored.Save(now.AddDays(91));
+            Check(restored.Samples("a").Count == 0, "Ninety-day retention");
             log.Record("a",Sample(0,81) with { MeasuredAt = now.AddMinutes(1) },now.AddMinutes(1));
             Check(log.Estimate("a",now.AddMinutes(1)) is null, "Rising charge resets slope");
             foreach (var age in new[] { 30, 15, 0 })

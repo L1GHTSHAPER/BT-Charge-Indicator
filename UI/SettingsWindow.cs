@@ -9,15 +9,27 @@ namespace BTChargeIndicator.UI;
 internal sealed class SettingsWindow : Form
 {
     private readonly List<(FlowLayoutPanel Page, SurfaceButton Button)> _pages = [];
-    private readonly Label _title = new() { Bounds = new(224,24,494,40) };
+    private readonly Label _title = new() { Bounds = new(246,19,547,41), TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _subtitle = new() { Bounds = new(248,60,550,23) };
+    private readonly SurfaceButton _close;
     private readonly Icon _icon = AppBranding.CreateIcon();
-    private readonly Font _titleFont = new("Segoe UI", 16, FontStyle.Bold);
+    private readonly Font _titleFont = new("Segoe UI", 19, FontStyle.Bold);
     private readonly Font _bodyFont = new("Segoe UI", 10);
     private readonly Font _brandFont = new("Segoe UI", 11, FontStyle.Bold);
     private readonly Func<PanelTheme> _theme;
     private AppTheme _colors;
     public int ActivePage { get; private set; }
-    public const int RowWidth = 488;
+    public const int RowWidth = 546;
+    public const int PairWidth = (RowWidth - 6) / 2;
+    internal static FlowLayoutPanel Pair() => new()
+    {
+        Size = new Size(RowWidth + 6, 51), Margin = new Padding(0, 6, 0, 0), WrapContents = false
+    };
+
+    internal static void Section(Control parent, string key)
+    {
+        parent.Controls.Add(new SectionLabel { Text = AppText.Get(key) });
+    }
 
     public SettingsWindow(Func<PanelTheme> theme)
     {
@@ -30,16 +42,18 @@ internal sealed class SettingsWindow : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         DoubleBuffered = true;
-        ClientSize = new Size(756, 506);
+        ClientSize = new Size(824, 738);
         Icon = _icon;
         Text = AppText.Get("AppSettings") + " · BT Charge Indicator";
         Font = _bodyFont;
         _title.Font = _titleFont;
         Controls.Add(_title);
-        var close = new SurfaceButton { Text = AppText.Get("Close"), Bounds = new(18,444,166,40) };
-        close.Click += (_, _) => Close();
-        Controls.Add(close);
-        CancelButton = close;
+        Controls.Add(_subtitle);
+        _close = new SurfaceButton { Text = AppText.Get("Close"), Bounds = new(16,676,188,42),
+            Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
+        _close.Click += (_, _) => Close();
+        Controls.Add(_close);
+        CancelButton = _close;
         Activated += (_, _) => ApplyTheme();
     }
 
@@ -48,12 +62,13 @@ internal sealed class SettingsWindow : Form
         var index = _pages.Count;
         var page = new FlowLayoutPanel
         {
-            Bounds = new Rectangle(222, 78, 530, 412), AutoScroll = true, WrapContents = false,
+            Bounds = new Rectangle(245, 88, 576, 632), AutoScroll = true, WrapContents = false,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Bottom,
             FlowDirection = FlowDirection.TopDown, Visible = false, Name = key, TabIndex = 10 + index
         };
         var button = new SurfaceButton
         {
-            Text = AppText.Get(key), Glyph = glyph, Bounds = new(13,92+index*49,176,44), TabIndex = index
+            Text = AppText.Get(key), Glyph = glyph, Bounds = new(14,95+index*49,192,45), TabIndex = index
         };
         button.Click += (_, _) => SelectPage(index);
         _pages.Add((page, button));
@@ -70,12 +85,18 @@ internal sealed class SettingsWindow : Form
             button.Selected = i == index;
             button.Invalidate();
             page.Visible = i == index;
-            if (i == index) _title.Text = button.Text;
+            if (i == index)
+            {
+                _title.Text = button.Text;
+                _subtitle.Text = AppText.Get(page.Name + "Subtitle");
+            }
         }
     }
 
     public void Finish(int index)
     {
+        foreach (var (page, _) in _pages)
+            Surface.GroupRows(page);
         SelectPage(index);
         ApplyTheme();
         ResumeLayout(true);
@@ -95,6 +116,7 @@ internal sealed class SettingsWindow : Form
                 if (child is SurfaceButton b) b.Colors = _colors;
                 if (child is SwitchRow toggle) toggle.Colors = _colors;
                 if (child is HistoryChart chart) chart.Colors = _colors;
+                if (child is SectionLabel heading) heading.ForeColor = _colors.Text;
                 PaintChildren(child);
             }
         }
@@ -116,18 +138,33 @@ internal sealed class SettingsWindow : Form
         ApplyCaption();
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        int available = Screen.FromControl(this).WorkingArea.Height - (Height - ClientSize.Height) - 14;
+        if (available > 0 && available < ClientSize.Height)
+        {
+            ClientSize = new Size(ClientSize.Width, available);
+            CenterToScreen();
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        int S(int value) => (int)Math.Round(value * _title.Left / 224d);
+        int S(int value) => (int)Math.Round(value * _title.Left / 246d);
         var g = e.Graphics;
         using var sidebar = new SolidBrush(_colors.Surface);
-        g.FillRectangle(sidebar, 0, 0, S(202), Height);
-        g.DrawIcon(_icon,new Rectangle(S(20), S(27), S(34), S(34)));
-        TextRenderer.DrawText(g,"BT Charge",_brandFont,new Point(S(62),S(23)),_colors.Text);
-        TextRenderer.DrawText(g,"Indicator",Font,new Point(S(62),S(45)),_colors.Muted);
-        TextRenderer.DrawText(g,"v" + typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3),
-            Font,new Point(S(25),S(411)),_colors.Muted);
+        g.FillRectangle(sidebar, 0, 0, S(220), Height);
+        using var line = new Pen(_colors.Line);
+        g.DrawLine(line, S(220), 0, S(220), Height);
+        g.DrawLine(line, S(18), S(83), S(202), S(83));
+        g.DrawIcon(_icon,new Rectangle(S(20), S(23), S(40), S(40)));
+        TextRenderer.DrawText(g,"BT Charge",_brandFont,new Point(S(67),S(18)),_colors.Text);
+        TextRenderer.DrawText(g,"Indicator",Font,new Point(S(68),S(42)),_colors.Muted);
+        if (_close.Top > S(415))
+            Surface.Text(g, "v" + typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3),
+                Font, new Rectangle(S(24), _close.Top-S(35),S(160),S(24)),_colors.Muted);
     }
 
     protected override void Dispose(bool disposing)
@@ -137,8 +174,51 @@ internal sealed class SettingsWindow : Form
     }
 }
 
+internal sealed class SectionLabel : Label
+{
+    private readonly Font _bold = new("Segoe UI", 10, FontStyle.Bold);
+
+    public SectionLabel()
+    {
+        Size = new Size(SettingsWindow.RowWidth, 36);
+        Margin = new Padding(3, 4, 3, 0);
+        Font = _bold;
+        TextAlign = ContentAlignment.MiddleLeft;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing) _bold.Dispose();
+    }
+}
+
+[Flags]
+internal enum JoinEdge { None = 0, Top = 1, Bottom = 2 }
+
 internal static class Surface
 {
+    public static void GroupRows(FlowLayoutPanel page)
+    {
+        bool Row(int i) => i >= 0 && i < page.Controls.Count && page.Controls[i] is ChoiceRow or SwitchRow;
+        for (int i = 0; i < page.Controls.Count; i++)
+        {
+            if (!Row(i)) continue;
+            var edge = (Row(i-1) ? JoinEdge.Top : 0) | (Row(i+1) ? JoinEdge.Bottom : 0);
+            var row = page.Controls[i];
+            row.Margin = new Padding(3, 0, 3, 1);
+            if (row is SwitchRow toggle) toggle.Join = edge;
+            if (row is ChoiceRow choice) choice.Join = edge;
+        }
+    }
+
+    public static void Row(Graphics graphics, Rectangle bounds, int radius, Color fill, JoinEdge edge)
+    {
+        if ((edge & JoinEdge.Top) != 0) { bounds.Y -= radius; bounds.Height += radius; }
+        if ((edge & JoinEdge.Bottom) != 0) bounds.Height += radius;
+        Fill(graphics, fill, bounds, radius);
+    }
+
     public static void Fill(Graphics g, Color color, RectangleF rect, float radius)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -161,6 +241,7 @@ internal class SurfaceButton : Button
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Selected { get; set; }
     protected virtual string? Value => null;
+    internal JoinEdge Join;
     private bool _hover;
 
     public SurfaceButton()
@@ -168,8 +249,8 @@ internal class SurfaceButton : Button
         FlatStyle = FlatStyle.Flat;
         Cursor = Cursors.Hand;
         DoubleBuffered = true;
-        Size = new Size(SettingsWindow.RowWidth, 46);
-        Margin = new Padding(3,3,3,5);
+        Size = new Size(SettingsWindow.RowWidth, 45);
+        Margin = new Padding(3, 3, 3, 3);
     }
 
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
@@ -181,20 +262,31 @@ internal class SurfaceButton : Button
         var nav = Glyph != null;
         var color = !Enabled ? Colors.Muted : Selected || !nav && Value is null ? Colors.Accent : Colors.Text;
         g.Clear(nav || Parent is SettingsWindow ? Colors.Surface : Colors.Background);
-        Surface.Fill(g, Selected || _hover && Enabled ? Colors.Selected :
-            Parent is SettingsWindow && !nav ? Colors.Background : Colors.Surface, ClientRectangle, S(11));
+        Surface.Row(g, ClientRectangle, S(12), Selected || _hover && Enabled ? Colors.Selected :
+            Parent is SettingsWindow && !nav ? Colors.Background : Colors.Surface, Join);
         using var symbol = new Font("Segoe MDL2 Assets", 11);
         if (nav)
         {
             if (Selected) Surface.Fill(g, Colors.Accent, new Rectangle(S(1), S(12), S(3), Height-S(24)), S(1));
             Surface.Text(g, Glyph!, symbol, new Rectangle(S(11),0,S(25),Height), color);
         }
-        int x = S(nav ? 40 : 14);
+        if (Parent is SettingsWindow && !nav)
+        {
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, color, TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle,-5,-5));
+            return;
+        }
+        int x = S(nav ? 44 : 16);
         Surface.Text(g, Text, Font, new Rectangle(x,0,Width-x-S(Value is null ? 12 : 262),Height), color);
+        if (Value is null && !nav && Parent is FlowLayoutPanel { FlowDirection: FlowDirection.TopDown })
+            Surface.Text(g, "\uE76C", symbol, new Rectangle(Width-S(32), 0, S(24), Height), Colors.Muted);
         if (Value is { } value)
         {
-            Surface.Text(g, value, Font, new Rectangle(Width-S(264),0,S(226),Height), Enabled ? Colors.Accent : Colors.Muted, true);
-            Surface.Text(g, "\uE70D", symbol, new Rectangle(Width-S(31),0,S(26),Height), Colors.Muted);
+            var pill = Math.Clamp(TextRenderer.MeasureText(value, Font).Width + S(42), S(85), S(257));
+            Surface.Fill(g, Colors.Background, new Rectangle(Width-S(10)-pill, S(7), pill, Height-S(14)), S(8));
+            Surface.Text(g, value, Font, new Rectangle(Width-S(8)-pill,0,pill-S(35),Height), Enabled ? Colors.Accent : Colors.Muted, true);
+            Surface.Text(g, "\uE70D", symbol, new Rectangle(Width-S(36),0,S(24),Height), Colors.Muted);
         }
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle,-5,-5));
     }
@@ -247,13 +339,14 @@ internal sealed class SwitchRow : CheckBox
 {
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal AppTheme Colors { get; set; } = new(false);
+    internal JoinEdge Join;
     public SwitchRow()
     {
         Cursor = Cursors.Hand;
         DoubleBuffered = true;
         AutoSize = false;
-        Size = new Size(SettingsWindow.RowWidth, 46);
-        Margin = new Padding(3,3,3,5);
+        Size = new Size(SettingsWindow.RowWidth, 45);
+        Margin = new Padding(3, 3, 3, 3);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -261,14 +354,14 @@ internal sealed class SwitchRow : CheckBox
         var g = e.Graphics;
         int S(int n) => LogicalToDeviceUnits(n);
         g.Clear(Colors.Background);
-        Surface.Fill(g, Colors.Surface, ClientRectangle, S(11));
-        Surface.Text(g, Text, Font, new Rectangle(S(14),0,Width-S(80),Height), Enabled ? Colors.Text : Colors.Muted);
-        var x = Width-S(54);
+        Surface.Row(g, ClientRectangle, S(12), Colors.Surface, Join);
+        Surface.Text(g, Text, Font, new Rectangle(S(16),0,Width-S(84),Height), Enabled ? Colors.Text : Colors.Muted);
+        var x = Width-S(56);
         int y = (Height-S(22))/2;
-        Surface.Fill(g, Enabled ? Checked ? Colors.Accent : Colors.Muted : Colors.Line,
-            new Rectangle(x,y,S(38),S(22)),S(11));
-        using var thumb = new SolidBrush(Colors.Surface);
-        g.FillEllipse(thumb, x+S(Checked ? 20 : 4), y+S(4), S(14), S(14));
+        Surface.Fill(g, Enabled && Checked ? Colors.Primary : Colors.Line,
+            new Rectangle(x,y,S(42),S(22)),S(11));
+        using var thumb = new SolidBrush(Checked || Colors.Dark ? Color.White : Colors.Muted);
+        g.FillEllipse(thumb, x+S(Checked ? 23 : 3), y+S(3), S(16), S(16));
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle,-5,-5));
     }
 }

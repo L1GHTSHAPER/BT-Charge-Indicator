@@ -466,4 +466,8 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ClearHistory" xml:space="preserve"><value>Clear device history</value></data>
   <data name="ClearHistoryPrompt" xml:space="preserve"><value>Delete all recorded history for {0} across all periods? Preferences and the last reading will be kept.</value></data>
   <data name="HistoryWriteFailed" xml:space="preserve"><value>Could not write the file. Check available space and folder permissions.</value></data>
+  <data name="ColorLow" xml:space="preserve"><value>Low</value></data>
+  <data name="ColorMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="ColorHigh" xml:space="preserve"><value>High</value></data>
+  <data name="ResetColors" xml:space="preserve"><value>Reset</value></data>
 </root>

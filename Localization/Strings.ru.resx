@@ -466,4 +466,8 @@ Windows: {1}
   <data name="ClearHistory" xml:space="preserve"><value>Очистить историю</value></data>
   <data name="ClearHistoryPrompt" xml:space="preserve"><value>Удалить историю устройства «{0}» за все периоды? Настройки и последнее показание сохранятся.</value></data>
   <data name="HistoryWriteFailed" xml:space="preserve"><value>Не удалось записать файл. Проверьте свободное место и права на запись в папку.</value></data>
+  <data name="ColorLow" xml:space="preserve"><value>Низкий</value></data>
+  <data name="ColorMedium" xml:space="preserve"><value>Средний</value></data>
+  <data name="ColorHigh" xml:space="preserve"><value>Высокий</value></data>
+  <data name="ResetColors" xml:space="preserve"><value>Сброс</value></data>
 </root>

@@ -21,6 +21,8 @@ internal sealed class AppSettings
 
     public TrayIconStyle IconStyle { get; set; } = TrayIconStyle.Percentage;
 
+    public TrayPalette Palette { get; set; } = TrayPalette.Default;
+
     public bool IncludeCaseInTray { get; set; } = true;
     public bool QuietFullscreen { get; set; }
     public bool BatterySound { get; set; } = true;
@@ -41,6 +43,7 @@ internal sealed class AppSettings
         TrayDeviceKeys = (TrayDeviceKeys ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.Auto;
+        Palette = Palette?.Normalize() ?? TrayPalette.Default;
         PanelTheme = Enum.IsDefined(PanelTheme) ? PanelTheme : PanelTheme.System;
         RefreshIntervalSeconds = RefreshIntervalSeconds is 30 or 60 or 300
             ? RefreshIntervalSeconds

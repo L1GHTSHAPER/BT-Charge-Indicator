@@ -50,6 +50,22 @@ internal static class FlyoutTests
         Check(tip.Contains("76%") && tip.Contains("RFCOMM") && tip.Contains(AppText.Get("LastKnown")),
             "Tooltip identifies last reading, protocol and lowest earbud");
         Check(!TrayToolTip.Format(offline, offline.Name, false, true).Contains('%'), "Offline tooltip");
+        var paletteTest = new TrayPalette { Low = 0xFF0088, Medium = 0xAF89FF, High = 0x24DDEE };
+        Check(paletteTest.Accent(20, 20).ToArgb() == TrayPalette.Opaque(paletteTest.Low).ToArgb() &&
+              paletteTest.Accent(40, 20).ToArgb() == TrayPalette.Opaque(paletteTest.Medium).ToArgb() &&
+              paletteTest.Accent(41, 20).ToArgb() == TrayPalette.Opaque(paletteTest.High).ToArgb() &&
+              paletteTest.Accent(41, 50) == paletteTest.Accent(20, 20), "Palette respects per-device thresholds");
+        foreach (var style in Enum.GetValues<TrayIconStyle>())
+        {
+            using var sample = TrayIconRenderer.CreateBitmap(75, style, 20, palette: paletteTest);
+            using var standard = TrayIconRenderer.CreateBitmap(75, style, 20);
+            bool Different(Bitmap a, Bitmap b) => Enumerable.Range(0, 32 * 32)
+                .Any(i => a.GetPixel(i % 32, i / 32) != b.GetPixel(i % 32, i / 32));
+            Check(Different(sample, standard), "Custom palette applied to " + style);
+            using var stale = TrayIconRenderer.CreateBitmap(75, style, 20, true, paletteTest);
+            using var gray = TrayIconRenderer.CreateBitmap(75, style, 20, true);
+            Check(!Different(stale, gray), "Stale values keep fixed styling");
+        }
         var openedHistory = false;
         using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
         var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
@@ -109,11 +125,19 @@ internal static class FlyoutTests
         using var window = new SettingsWindow(() => PanelTheme.Dark) { Opacity = 0 };
         var general = window.AddPage("General", "\uE713");
         general.Controls.Add(new SwitchRow { Text = "Switch", Checked = true });
+        var applied = paletteTest;
+        var editor = new TrayPaletteEditor(paletteTest, palette => applied = palette);
+        general.Controls.Add(editor);
         var history = window.AddPage("History", "\uE9D2");
         var chart = new HistoryChart();
         history.Controls.Add(chart);
         window.Finish(0);
         window.Show();
+        Check(editor.Controls[0].AccessibleDescription == "#FF0088" &&
+              editor.Controls[3].Right <= editor.ClientSize.Width, "Palette preview fits");
+        ((Button)editor.Controls[3]).PerformClick();
+        Check(applied == TrayPalette.Default && editor.Controls[0].AccessibleDescription == "#DC3737",
+            "Restore default colors");
         window.SelectPage(1);
         var now = DateTimeOffset.UtcNow;
         chart.SetData([new(now.AddHours(-3), 95, BatteryReadingSource.BluetoothGatt, null, true),

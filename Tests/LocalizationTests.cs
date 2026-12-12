@@ -28,6 +28,10 @@ internal static class LocalizationTests
         Check(oldSettings.IncludeCaseInTray && oldSettings.SelectedTrayDevice is null &&
             oldSettings.PanelTheme == PanelTheme.System && !oldSettings.SeparateTrayIcons &&
             oldSettings.BatterySound && !oldSettings.QuietFullscreen, "Backwards-compatible flyout defaults");
+        Check(oldSettings.Palette == TrayPalette.Default, "Default palette for existing settings");
+        oldSettings.Palette = new TrayPalette { Low = 0x121212, Medium = -1, High = 0xFFFFFF };
+        oldSettings.Normalize();
+        Check(oldSettings.Palette.Medium == TrayPalette.Default.Medium, "Invalid RGB falls back individually");
         oldSettings.SeparateTrayIcons = true;
         oldSettings.IncludeCaseInTray = false;
         oldSettings.PanelTheme = PanelTheme.Dark;
@@ -41,6 +45,7 @@ internal static class LocalizationTests
             oldSettings.Language = language;
             var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(oldSettings))!;
             restored.Normalize();
+            Check(restored.Palette == oldSettings.Palette, "Palette persists");
             Check(restored.SeparateTrayIcons && !restored.IncludeCaseInTray && restored.PanelTheme == PanelTheme.Dark &&
                   restored.SelectedTrayDevice == "headset" && restored.QuietFullscreen && !restored.BatterySound,
                   "Panel, tray and alert preferences survive restart");

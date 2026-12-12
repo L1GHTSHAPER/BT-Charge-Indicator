@@ -207,9 +207,10 @@ internal sealed partial class TrayApplicationContext
         {
             int size = preview.Height * 3 / 4;
             int i = 0;
-            foreach (int? level in new int?[] { 100, 73, 35, 15, null })
+            foreach (int? level in new int?[] { 100, 73, _settings.LowBatteryThreshold + 10, _settings.LowBatteryThreshold, null })
             {
-                using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold);
+                using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold,
+                    palette: _settings.Palette);
                 e.Graphics.DrawImage(bitmap, i++ * preview.Width/5, 0, size, size);
             }
         };
@@ -222,6 +223,12 @@ internal sealed partial class TrayApplicationContext
             });
         preview.VisibleChanged += (_, _) => preview.Invalidate();
         page.Controls.Add(preview);
+        page.Controls.Add(new TrayPaletteEditor(_settings.Palette, palette =>
+        {
+            _settings.Palette = palette;
+            SaveDeviceSettings();
+            preview.Invalidate();
+        }));
         Option(page, "IncludeCase", _settings.IncludeCaseInTray, enabled =>
         {
             _settings.IncludeCaseInTray = enabled;

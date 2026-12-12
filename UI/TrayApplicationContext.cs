@@ -832,7 +832,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _rendered = ReadingFor(TrayDevice());
         var previousIcon = _currentIcon;
         _currentIcon = TrayIconRenderer.Create(_rendered.Device?.BatteryPercent, _settings.IconStyle,
-            _rendered.Threshold, lastKnown: !_rendered.Current);
+            _rendered.Threshold, lastKnown: !_rendered.Current, palette: _settings.Palette);
         _notifyIcon.Icon = _currentIcon;
         previousIcon?.Dispose();
 
@@ -883,7 +883,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             var (selected, current, threshold) = _extraStates[i];
             var device = selected!;
             var image = TrayIconRenderer.Create(device.BatteryPercent, _settings.IconStyle,
-                threshold, lastKnown: !current);
+                threshold, lastKnown: !current, palette: _settings.Palette);
             if (i == _extraIcons.Count)
             {
                 var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };

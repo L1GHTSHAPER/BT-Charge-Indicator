@@ -18,9 +18,8 @@ internal sealed class FastPairBatteryService : IDisposable
 
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(2);
 
-    private readonly object _syncRoot = new();
     private readonly BluetoothLEAdvertisementWatcher _watcher;
-    private readonly Dictionary<ulong, CachedReading> _readings = [];
+    private readonly AdvertisementCache<FastPairBatteryReading> _readings = new(CacheLifetime);
     private bool _disposed;
 
     public FastPairBatteryService()
@@ -57,41 +56,14 @@ internal sealed class FastPairBatteryService : IDisposable
             // This is an optional source and a watcher can already be aborted.
         }
 
-        lock (_syncRoot)
-        {
-            _readings.Clear();
-        }
+        _readings.Clear();
     }
 
-    public FastPairBatteryReading? GetLatestReading(string? bluetoothAddress = null)
+    public FastPairBatteryReading? GetLatestReading(string? bluetoothAddress)
     {
-        lock (_syncRoot)
-        {
-            RemoveExpiredReadings();
-            if (_readings.Count == 0)
-            {
-                return null;
-            }
-
-            if (TryParseAddress(bluetoothAddress, out var address) &&
-                _readings.TryGetValue(address, out var exact))
-            {
-                return exact.Reading;
-            }
-
-            if (!string.IsNullOrWhiteSpace(bluetoothAddress))
-            {
-                return null;
-            }
-
-            var newestTimestamp = _readings.Values.Max(candidate => candidate.Timestamp);
-            return _readings.Values
-                .Where(candidate => candidate.Timestamp >= newestTimestamp - TimeSpan.FromSeconds(5))
-                .OrderByDescending(candidate => candidate.SignalStrength)
-                .ThenByDescending(candidate => candidate.Timestamp)
-                .First()
-                .Reading;
-        }
+        if (bluetoothAddress is null) return _readings.Get(DateTimeOffset.UtcNow);
+        return TryParseAddress(bluetoothAddress, out var address)
+            ? _readings.Get(DateTimeOffset.UtcNow, address) : null;
     }
 
     internal static FastPairBatteryReading? ParseServiceData(byte[] data)
@@ -102,7 +74,11 @@ internal sealed class FastPairBatteryService : IDisposable
             return null;
         }
 
-        var payload = data.AsSpan(2);
+        return ParsePayload(data.AsSpan(2));
+    }
+
+    private static FastPairBatteryReading? ParsePayload(ReadOnlySpan<byte> payload)
+    {
         if (payload[0] != 0x00)
         {
             return null;
@@ -149,37 +125,29 @@ internal sealed class FastPairBatteryService : IDisposable
         {
             foreach (var section in args.Advertisement.DataSections)
             {
-                if (section.DataType != ServiceData16BitUuid || section.Data.Length == 0)
+                if (section.DataType != ServiceData16BitUuid || section.Data.Length < 8)
                 {
                     continue;
                 }
 
-                var data = new byte[section.Data.Length];
                 using var reader = DataReader.FromBuffer(section.Data);
-                reader.ReadBytes(data);
-
-                var parsed = ParseServiceData(data);
+                reader.ByteOrder = ByteOrder.LittleEndian;
+                if (reader.ReadUInt16() != FastPairServiceId) continue;
+                var payload = new byte[reader.UnconsumedBufferLength];
+                reader.ReadBytes(payload);
+                var parsed = ParsePayload(payload);
                 if (parsed is null)
                 {
                     continue;
                 }
 
-                lock (_syncRoot)
+                if (parsed.ShouldShow)
                 {
-                    if (parsed.ShouldShow)
-                    {
-                        _readings[args.BluetoothAddress] = new CachedReading(
-                            parsed with { Battery = parsed.Battery with { MeasuredAt = args.Timestamp } },
-                            DateTimeOffset.UtcNow,
-                            args.RawSignalStrengthInDBm);
-                    }
-                    else
-                    {
-                        _readings.Remove(args.BluetoothAddress);
-                    }
-
-                    RemoveExpiredReadings();
+                    _readings.Put(args.BluetoothAddress,
+                        parsed with { Battery = parsed.Battery with { MeasuredAt = args.Timestamp } },
+                        DateTimeOffset.UtcNow, args.RawSignalStrengthInDBm);
                 }
+                else _readings.Remove(args.BluetoothAddress);
             }
         }
         catch
@@ -202,20 +170,6 @@ internal sealed class FastPairBatteryService : IDisposable
         catch
         {
             // The main scan reports Bluetooth availability and access errors.
-        }
-    }
-
-    private void RemoveExpiredReadings()
-    {
-        var oldestAllowed = DateTimeOffset.UtcNow - CacheLifetime;
-        var expired = _readings
-            .Where(candidate => candidate.Value.Timestamp < oldestAllowed)
-            .Select(candidate => candidate.Key)
-            .ToArray();
-
-        foreach (var address in expired)
-        {
-            _readings.Remove(address);
         }
     }
 
@@ -253,11 +207,6 @@ internal sealed class FastPairBatteryService : IDisposable
             // The watcher can already be stopped or aborted during shutdown.
         }
     }
-
-    private sealed record CachedReading(
-        FastPairBatteryReading Reading,
-        DateTimeOffset Timestamp,
-        short SignalStrength);
 }
 
 internal sealed record FastPairBatteryReading(

@@ -1,3 +1,4 @@
+using BTChargeIndicator.Models;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Storage.Streams;
 
@@ -10,9 +11,8 @@ internal sealed class AirPodsBatteryService : IDisposable
 
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
 
-    private readonly object _syncRoot = new();
     private readonly BluetoothLEAdvertisementWatcher _watcher;
-    private readonly Dictionary<ulong, CachedReading> _readings = [];
+    private readonly AdvertisementCache<AirPodsBatteryReading> _readings = new(CacheLifetime);
 
     private bool _disposed;
 
@@ -52,10 +52,7 @@ internal sealed class AirPodsBatteryService : IDisposable
             // Stopping an already-aborted watcher is harmless for this optional fallback.
         }
 
-        lock (_syncRoot)
-        {
-            _readings.Clear();
-        }
+        _readings.Clear();
     }
 
     public async Task<AirPodsBatteryReading?> GetReadingAsync(TimeSpan timeout)
@@ -113,17 +110,12 @@ internal sealed class AirPodsBatteryService : IDisposable
         var right = isFlipped ? secondPod : firstPod;
         var chargingCase = DecodeBatteryNibble(payload[7] & 0x0F);
 
-        var knownLevels = new[] { left, right, chargingCase }
-            .OfType<int>()
-            .ToArray();
-        if (knownLevels.Length == 0)
-        {
-            return null;
-        }
+        var lowest = TwsBatteryReading.Minimum(left, right, chargingCase);
+        if (lowest is null) return null;
 
         return new AirPodsBatteryReading(
             ReadModelName(payload[3] & 0x0F),
-            knownLevels.Min(),
+            lowest.Value,
             left,
             right,
             chargingCase,
@@ -175,14 +167,7 @@ internal sealed class AirPodsBatteryService : IDisposable
                 }
 
                 reading = reading with { MeasuredAt = args.Timestamp };
-                lock (_syncRoot)
-                {
-                    _readings[args.BluetoothAddress] = new CachedReading(
-                        reading,
-                        DateTimeOffset.UtcNow,
-                        args.RawSignalStrengthInDBm);
-                    RemoveExpiredReadings();
-                }
+                _readings.Put(args.BluetoothAddress, reading, DateTimeOffset.UtcNow, args.RawSignalStrengthInDBm);
 
                 ReadingAvailable?.Invoke(reading);
             }
@@ -193,39 +178,7 @@ internal sealed class AirPodsBatteryService : IDisposable
         }
     }
 
-    private AirPodsBatteryReading? GetLatestReading()
-    {
-        lock (_syncRoot)
-        {
-            RemoveExpiredReadings();
-            if (_readings.Count == 0)
-            {
-                return null;
-            }
-
-            var newestTimestamp = _readings.Values.Max(candidate => candidate.Timestamp);
-            return _readings.Values
-                .Where(candidate => candidate.Timestamp >= newestTimestamp - TimeSpan.FromSeconds(5))
-                .OrderByDescending(candidate => candidate.SignalStrength)
-                .ThenByDescending(candidate => candidate.Timestamp)
-                .First()
-                .Reading;
-        }
-    }
-
-    private void RemoveExpiredReadings()
-    {
-        var oldestAllowed = DateTimeOffset.UtcNow - CacheLifetime;
-        var expired = _readings
-            .Where(candidate => candidate.Value.Timestamp < oldestAllowed)
-            .Select(candidate => candidate.Key)
-            .ToArray();
-
-        foreach (var address in expired)
-        {
-            _readings.Remove(address);
-        }
-    }
+    private AirPodsBatteryReading? GetLatestReading() => _readings.Get(DateTimeOffset.UtcNow);
 
     private static int? DecodeBatteryNibble(int value)
     {
@@ -265,11 +218,6 @@ internal sealed class AirPodsBatteryService : IDisposable
             // The watcher can already be stopped or aborted during shutdown.
         }
     }
-
-    private sealed record CachedReading(
-        AirPodsBatteryReading Reading,
-        DateTimeOffset Timestamp,
-        short SignalStrength);
 }
 
 internal sealed record AirPodsBatteryReading(

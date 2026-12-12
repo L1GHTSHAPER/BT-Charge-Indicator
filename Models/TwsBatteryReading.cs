@@ -13,15 +13,14 @@ internal sealed record TwsBatteryReading(
     public BatteryComponents Components => new(LeftPercent, RightPercent, CasePercent,
         LeftCharging, RightCharging, CaseCharging);
 
-    public int? LowestPercent
+    public int? LowestPercent => Minimum(LeftPercent, RightPercent, CasePercent);
+
+    internal static int? Minimum(int? left, int? right, int? chargingCase)
     {
-        get
-        {
-            var known = new[] { LeftPercent, RightPercent, CasePercent }
-                .OfType<int>()
-                .ToArray();
-            return known.Length == 0 ? null : known.Min();
-        }
+        var lowest = left;
+        if (right.HasValue && (lowest is null || right < lowest)) lowest = right;
+        if (chargingCase.HasValue && (lowest is null || chargingCase < lowest)) lowest = chargingCase;
+        return lowest;
     }
 
     public bool HasKnownLevel => LeftPercent.HasValue || RightPercent.HasValue || CasePercent.HasValue;

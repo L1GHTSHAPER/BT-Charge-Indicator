@@ -1,9 +1,7 @@
 using BTChargeIndicator.Models;
 using Windows.Devices.Bluetooth;
-using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
-using Windows.Storage.Streams;
 
 namespace BTChargeIndicator.Services;
 
@@ -214,39 +212,10 @@ internal sealed class BluetoothBatteryService : IDisposable
         {
             if (device.IsConnected != true) return Task.FromResult(device);
             if (device.BatteryPercent.HasValue && !IsLikelyTws(device))
-                return _propertyGatt.ReadAsync(device, refreshGattBattery, DateTimeOffset.UtcNow, ReadGattAsync);
-            return ReadGattAsync(device);
+                return _propertyGatt.ReadAsync(device, refreshGattBattery, DateTimeOffset.UtcNow, GattBatteryProvider.ReadAsync);
+            return GattBatteryProvider.ReadAsync(device);
         });
         return await Task.WhenAll(reads);
-    }
-
-    private static async Task<BluetoothBatteryDevice> ReadGattAsync(BluetoothBatteryDevice device)
-    {
-        GattBatteryReading? battery;
-        var failed = false;
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-            battery = await TryReadGattBatteryAsync(device.Id, timeout.Token).WaitAsync(timeout.Token);
-        }
-        catch (Exception)
-        {
-            failed = true;
-            battery = null;
-        }
-
-        return device with
-        {
-            ReadFailed = failed,
-            MeasuredAt = battery is null ? null : DateTimeOffset.UtcNow,
-            BatteryPercent = battery?.BatteryPercent ?? device.BatteryPercent,
-            Components = battery?.Components ?? device.Components,
-            BatterySource = battery is null
-                ? device.BatterySource
-                : battery.Components is null
-                    ? BatteryReadingSource.BluetoothGatt
-                    : BatteryReadingSource.BluetoothGattComponents
-        };
     }
 
     private static IReadOnlyList<BluetoothBatteryDevice> MergeDuplicates(
@@ -622,120 +591,6 @@ internal sealed class BluetoothBatteryService : IDisposable
             : null;
     }
 
-    private static async Task<GattBatteryReading?> TryReadGattBatteryAsync(string deviceId, CancellationToken token)
-    {
-        using var device = await BluetoothLEDevice.FromIdAsync(deviceId).AsTask(token);
-        if (device is null)
-        {
-            return null;
-        }
-
-        var servicesResult = await device.GetGattServicesForUuidAsync(
-            GattServiceUuids.Battery,
-            BluetoothCacheMode.Cached).AsTask(token);
-
-        if (servicesResult.Status != GattCommunicationStatus.Success)
-        {
-            throw new IOException();
-        }
-
-        var levels = new List<GattComponentReading>();
-        var communicationFailed = false;
-        foreach (var service in servicesResult.Services)
-        {
-            using (service)
-            {
-                var characteristicsResult = await service.GetCharacteristicsForUuidAsync(
-                    GattCharacteristicUuids.BatteryLevel,
-                    BluetoothCacheMode.Cached).AsTask(token);
-
-                if (characteristicsResult.Status != GattCommunicationStatus.Success)
-                {
-                    communicationFailed = true;
-                    continue;
-                }
-
-                foreach (var characteristic in characteristicsResult.Characteristics)
-                {
-                    var readResult = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(token);
-                    if (readResult.Status != GattCommunicationStatus.Success || readResult.Value.Length == 0)
-                    {
-                        communicationFailed |= readResult.Status != GattCommunicationStatus.Success;
-                        continue;
-                    }
-
-                    using var reader = DataReader.FromBuffer(readResult.Value);
-                    var percentage = reader.ReadByte();
-                    if (percentage <= 100)
-                    {
-                        levels.Add(new GattComponentReading(
-                            percentage,
-                            ClassifyGattComponent(characteristic.UserDescription)));
-                    }
-                }
-            }
-        }
-
-        if (levels.Count == 0)
-        {
-            if (communicationFailed) throw new IOException();
-            return null;
-        }
-
-        var components = CreateGattComponents(levels);
-        var aggregate = components is null
-            ? levels.Min(level => level.Percentage)
-            : new TwsBatteryReading(
-                    components.LeftPercent,
-                    components.RightPercent,
-                    components.CasePercent)
-                .LowestPercent ?? levels.Min(level => level.Percentage);
-        return new GattBatteryReading(aggregate, components);
-    }
-
-    private static BatteryComponentKind ClassifyGattComponent(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-        {
-            return BatteryComponentKind.Unknown;
-        }
-
-        if (description.Contains("left", StringComparison.OrdinalIgnoreCase) ||
-            description.Contains("лев", StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryComponentKind.Left;
-        }
-
-        if (description.Contains("right", StringComparison.OrdinalIgnoreCase) ||
-            description.Contains("прав", StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryComponentKind.Right;
-        }
-
-        if (description.Contains("case", StringComparison.OrdinalIgnoreCase) ||
-            description.Contains("box", StringComparison.OrdinalIgnoreCase) ||
-            description.Contains("кейс", StringComparison.OrdinalIgnoreCase) ||
-            description.Contains("cradle", StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryComponentKind.Case;
-        }
-
-        return BatteryComponentKind.Unknown;
-    }
-
-    private static BatteryComponents? CreateGattComponents(IReadOnlyList<GattComponentReading> readings)
-    {
-        var left = readings.FirstOrDefault(reading => reading.Kind == BatteryComponentKind.Left)?.Percentage;
-        var right = readings.FirstOrDefault(reading => reading.Kind == BatteryComponentKind.Right)?.Percentage;
-        var chargingCase = readings.FirstOrDefault(reading => reading.Kind == BatteryComponentKind.Case)?.Percentage;
-
-        // Some BAS 1.1 devices expose three service instances without textual
-        // descriptors. The spec orders no instances, so do not guess left/right.
-        return left.HasValue || right.HasValue || chargingCase.HasValue
-            ? new BatteryComponents(left, right, chargingCase)
-            : null;
-    }
-
     private sealed record PnpBatteryReading(
         string Name,
         int? BatteryPercent,
@@ -746,25 +601,9 @@ internal sealed class BluetoothBatteryService : IDisposable
         int? Percentage,
         BatteryReadingSource Source);
 
-    private sealed record GattBatteryReading(
-        int BatteryPercent,
-        BatteryComponents? Components);
-
     private sealed record NothingDeviceReading(
         string Id,
         (TwsBatteryReading? Reading, bool Failed) Attempt);
-
-    private sealed record GattComponentReading(
-        int Percentage,
-        BatteryComponentKind Kind);
-
-    private enum BatteryComponentKind
-    {
-        Unknown,
-        Left,
-        Right,
-        Case
-    }
 
     public void Dispose()
     {

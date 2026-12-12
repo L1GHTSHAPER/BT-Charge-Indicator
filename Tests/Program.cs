@@ -11,6 +11,13 @@ using (var service = new BluetoothBatteryService())
     await service.ScanAsync(refreshGattBattery: true);
 }
 
+Assert(GattBatteryProvider.Classify(null, 1, 0x010D) == GattBatteryProvider.BatteryComponentKind.Left &&
+    GattBatteryProvider.Classify("", 1, 0x010E) == GattBatteryProvider.BatteryComponentKind.Right,
+    "BLE presentation formats identify sides without text");
+Assert(GattBatteryProvider.Classify(null, 2, 0x010D) == GattBatteryProvider.BatteryComponentKind.Unknown &&
+    GattBatteryProvider.Classify(null, 1, 1) == GattBatteryProvider.BatteryComponentKind.Unknown &&
+    GattBatteryProvider.Classify("Кейс", 1, 0x0106) == GattBatteryProvider.BatteryComponentKind.Case,
+    "Ignore vendor codes and ordinals, retain label fallback");
 BatteryHistoryTests.Run();
 ChargeLogTests.Run();
 await LocalizationTests.RunAsync();

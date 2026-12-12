@@ -1,6 +1,6 @@
 # BT Charge Indicator
 
-[Русский](README.ru.md) · [Device compatibility](docs/COMPATIBILITY.md) · [User guide](docs/GUIDE.md)
+[Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Device compatibility](docs/COMPATIBILITY.md) · [User guide](docs/GUIDE.md)
 
 [![Release](https://img.shields.io/github/v/release/L1GHTSHAPER/BT-Charge-Indicator)](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/L1GHTSHAPER/BT-Charge-Indicator/total)](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases)
@@ -34,13 +34,17 @@ Click a device card to open its settings and check when its charge was last meas
 - Pin a preferred device or show up to three tray icons. Exclude the charging case from the tray percentage.
 - See individual earbud and case levels on compatible models. Check the [device table](docs/COMPATIBILITY.md) for limitations.
 - Set low battery alerts per device, snooze them or silence them during fullscreen games.
-- Explore seven days of charge history and estimated runtime. Export the chart to CSV or clear a device’s history.
+- Keep the desktop widget visible, pin it above other windows or switch to compact mode.
+- Enable runtime and earbud imbalance alerts, set quiet hours and choose a Windows sound per device.
+- View up to 90 days of charge history, per-ear discharge rates and estimated runtime. Export the chart to CSV or clear a device’s history.
 - [Customize the tray colors](docs/GUIDE.md#tray-colors-and-full-charge-alerts) and get notified when a device reaches 100%.
 - Set a polling interval per device and optionally enable **Ctrl+Alt+B** for the panel and **Ctrl+Alt+R** to refresh.
 - [Install verified updates on exit](docs/GUIDE.md#portable-updates) for the standalone EXE.
 - Switch gaming mode on compatible Nothing/CMF headphones and UGREEN Studio Pro.
 
 ![Connection card preview](docs/connection-animation.gif)
+
+The 2.0 interface supports English, Russian and Simplified Chinese. Thanks to [kewell6688](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/pull/12) for the original Chinese translation.
 
 ## Common questions
 

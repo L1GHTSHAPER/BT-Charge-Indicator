@@ -41,3 +41,8 @@ Availability of per-component reports depends on the device, firmware and transp
 - Dock either CMF earbud and inspect the separate charge rings. An unavailable part shows a dash. A previous reading should have no live charging symbol.
 - Use the gaming switch without opening device settings. Check the History shortcut, keyboard focus, scrolling and Esc in both languages.
 - Check the three appearance previews at 100%, 125% and 150% display scaling. Reopen the panel after changing themes.
+
+- Drag and pin the widget, restart, remove a secondary monitor, hide the widget and restore it from the tray.
+- Verify the long-range chart on a profile with older samples and compare filtered views with the full CSV for that period.
+- Try quiet hours across midnight, per-device Windows sounds and both smart alerts with current readings. Confirm silence for stale data.
+- Exercise all six themes and switch between Russian, English and Simplified Chinese with the widget open.

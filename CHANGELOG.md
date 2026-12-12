@@ -6,7 +6,11 @@ All notable changes to BT Charge Indicator are documented here.
 
 - See individual battery rings and charging indicators for supported earbuds and cases.
 - Click a device in the panel to open its settings. Check the latest charge, reading source and measurement time there.
-- Choose a light, dark or system theme with visual previews and browse settings grouped by task.
+- Pin a movable battery widget to the desktop, switch to a compact view and restore its position on startup.
+- Review up to 90 days of local history, compare earbud discharge rates, filter rising and falling intervals and estimate time to full.
+- Opt into a 30-minute runtime warning and a 15-point earbud imbalance alert. Schedule quiet hours and choose a Windows alert sound per device.
+- Add Forest, Plum and Dawn themes alongside the existing choices.
+- Add Simplified Chinese throughout the app, based on [kewell6688’s translation](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/pull/12).
 - Keep existing device preferences, history and keyboard shortcuts.
 
 ## 1.14.0 - Merged into main

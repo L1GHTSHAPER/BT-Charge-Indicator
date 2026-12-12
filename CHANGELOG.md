@@ -2,7 +2,7 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
-## 1.11.0 - Unreleased
+## 1.11.0 - 2026-12-12
 
 - Export the visible history to CSV without device identifiers or clear one device's entire timeline.
 - Refresh Nothing/CMF charge on every scheduled poll and allow a one-minute scan to complete before readings expire.

@@ -101,6 +101,18 @@ internal static class TrayMenuTests
             _ = sharedImage.GetPixel(0, 0);
         }
 
+        var prior = builds;
+        for (int i = 14; i <= 100; i++)
+        {
+            snapshot = i;
+            controller.RequestRebuild();
+        }
+        PumpFor(80);
+        Check(builds == prior, "Hidden menu does not rebuild on every scan");
+        root.Show(Point.Empty);
+        Check(builds == prior + 1 && root.Items[0].Text == "100", "First open sees the latest hidden update");
+        root.Close();
+
         var buildsBeforeExit = builds;
         controller.RequestRebuild();
         controller.Dispose();

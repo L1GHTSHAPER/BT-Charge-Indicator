@@ -3,45 +3,70 @@ using BTChargeIndicator.Settings;
 
 namespace BTChargeIndicator.Services;
 
-// Keep scheduling time separate from the measurement time. A failed poll
-// still consumes its interval, but never extends the life of a battery value.
+// A transient failure gets one early retry per device. Further failures
+// keep the regular cadence and never extend the original measurement time.
 internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
 {
     private readonly Dictionary<string, long> _last = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _retry = new(StringComparer.OrdinalIgnoreCase);
     private long? _lastScan;
+    private long? _nextScan;
 
-    private bool Due(BluetoothBatteryDevice device, AppSettings settings, long now)
+    public void Invalidate() => _nextScan = null;
+
+    private long DueAt(string id, AppSettings settings)
     {
-        var id = key(device);
+        if (_retry.TryGetValue(id, out var retry) && retry != long.MaxValue) return retry;
         var interval = settings.Devices.TryGetValue(id, out var pref)
             ? pref.Interval(settings.RefreshIntervalSeconds) : settings.RefreshIntervalSeconds;
-        return !_last.TryGetValue(id, out var last) || now - last >= interval * 1000L;
+        return _last.TryGetValue(id, out var last) ? last + interval * 1000L : 0;
     }
 
-    public bool ShouldScan(IReadOnlyList<BluetoothBatteryDevice> devices, AppSettings settings, long now) =>
-        !_lastScan.HasValue || now - _lastScan >= settings.RefreshIntervalSeconds * 1000L ||
-        devices.Any(d => d.IsConnected == true && Due(d, settings, now));
+    public bool ShouldScan(IReadOnlyList<BluetoothBatteryDevice> devices, AppSettings settings, long now)
+    {
+        if (!_lastScan.HasValue) return true;
+        if (!_nextScan.HasValue)
+        {
+            var next = _lastScan.Value + settings.RefreshIntervalSeconds * 1000L;
+            foreach (var device in devices)
+                if (device.IsConnected == true) next = Math.Min(next, DueAt(key(device), settings));
+            _nextScan = next;
+        }
+        return now >= _nextScan.Value;
+    }
 
     public Dictionary<string, BluetoothBatteryDevice> Deferred(
         IEnumerable<BluetoothBatteryDevice> devices, AppSettings settings, long now)
     {
         var prior = new Dictionary<string, BluetoothBatteryDevice>(StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices)
-            if (device.IsConnected == true && !Due(device, settings, now)) prior[key(device)] = device;
+        {
+            if (device.IsConnected != true) continue;
+            var id = key(device);
+            if (now < DueAt(id, settings)) prior[id] = device;
+        }
         return prior;
     }
 
     public void Complete(IEnumerable<BluetoothBatteryDevice> devices,
         IReadOnlyDictionary<string, BluetoothBatteryDevice>? deferred, long started)
     {
+        Invalidate();
         _lastScan = started;
         var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices.Where(d => d.IsConnected == true))
         {
             var id = key(device);
             active.Add(id);
-            if (deferred is null || !deferred.ContainsKey(id)) _last[id] = started;
+            if (deferred?.ContainsKey(id) == true) continue;
+            _last[id] = started;
+            if (!device.ReadFailed) _retry.Remove(id);
+            else _retry[id] = _retry.ContainsKey(id) ? long.MaxValue : started + 8_000;
         }
-        foreach (var id in _last.Keys.Except(active, _last.Comparer).ToArray()) _last.Remove(id);
+        foreach (var id in _last.Keys.Except(active, _last.Comparer).ToArray())
+        {
+            _last.Remove(id);
+            _retry.Remove(id);
+        }
     }
 }

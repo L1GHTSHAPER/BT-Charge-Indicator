@@ -66,22 +66,41 @@ internal sealed class BatteryHistory
         return device;
     }
 
-    public bool IsCurrent(string key, DateTimeOffset now)
+    public bool IsCurrent(string key, DateTimeOffset now) =>
+        _entries.TryGetValue(key, out var entry) && ValidWindow(entry, out var start, out var end) &&
+        start <= now && now <= end;
+
+    // The same inclusive time window drives both the freshness label and its next redraw.
+    public DateTimeOffset NextTransition(DateTimeOffset now)
     {
-        if (!_entries.TryGetValue(key, out var entry) || entry.Device.IsConnected != true ||
-            entry.Device.LastKnownOnly || entry.Device.ReadFailed || entry.Device.MeasuredAt is not { } time ||
-            time < entry.SessionStart || time > now)
-            return false;
-        var seconds = entry.Device.BatterySource switch
+        var next = DateTimeOffset.MaxValue;
+        foreach (var entry in _entries.Values)
         {
-            // Allow one default 60 s polling interval plus scan latency. A failed
-            // read or session change still invalidates the sample immediately.
+            if (!ValidWindow(entry, out var start, out var end) || end < now) continue;
+            var at = start > now ? start : end < DateTimeOffset.MaxValue ? end.AddTicks(1) : end;
+            if (at < next) next = at;
+        }
+        return next;
+    }
+
+    private static bool ValidWindow(Entry entry, out DateTimeOffset start, out DateTimeOffset end)
+    {
+        start = end = default;
+        var device = entry.Device;
+        if (device.IsConnected != true || device.LastKnownOnly || device.ReadFailed ||
+            device.MeasuredAt is not { } time || time < entry.SessionStart) return false;
+
+        var seconds = device.BatterySource switch
+        {
             BatteryReadingSource.NothingRfcomm => 75,
             BatteryReadingSource.GoogleFastPairAdvertisement => 120,
             BatteryReadingSource.AirPodsAdvertisement => 600,
             _ => 300
         };
-        return now - time <= TimeSpan.FromSeconds(seconds);
+        start = time;
+        var duration = TimeSpan.FromSeconds(seconds);
+        end = DateTimeOffset.MaxValue - time < duration ? DateTimeOffset.MaxValue : time.ToUniversalTime() + duration;
+        return true;
     }
 
     public void ForgetMissing(IEnumerable<string> keys)

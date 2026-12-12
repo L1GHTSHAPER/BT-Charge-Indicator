@@ -69,13 +69,10 @@ internal sealed class BluetoothBatteryService : IDisposable
             return new BluetoothScanResult([], radioState);
         }
 
-        // Fast Pair battery data is normally advertised for only a few seconds
-        // when a TWS case opens. Keep the watcher alive so the next regular
-        // refresh can use a packet that arrived between scans.
-        _fastPairBatteryService.SetEnabled(true);
-
         try
         {
+            // Catch short case-open announcements during discovery and reconnects.
+            if (refreshGattBattery) _fastPairBatteryService.SetEnabled(true);
             var classicTask = FindPairedDevicesAsync(
                 BluetoothDevice.GetDeviceSelectorFromPairingState(true),
                 useGattFallback: false);
@@ -88,6 +85,8 @@ internal sealed class BluetoothBatteryService : IDisposable
 
             await Task.WhenAll(classicTask, lowEnergyTask, pnpBatteryTask, dualSenseBatteryTask);
             var devices = MergeDuplicates(classicTask.Result.Concat(lowEnergyTask.Result));
+            // Keep listening between scans only if there is a paired audio candidate.
+            _fastPairBatteryService.SetEnabled(devices.Any(IsLikelyTws));
             devices = ApplyPnpBatteryReadings(devices, pnpBatteryTask.Result);
             devices = ApplyDualSenseBatteryReadings(devices, dualSenseBatteryTask.Result);
 
@@ -128,7 +127,7 @@ internal sealed class BluetoothBatteryService : IDisposable
                 device.Components is null);
             if (needsFastPairFallback)
             {
-                devices = ApplyFastPairBatteryReading(devices);
+                devices = ApplyFastPairBatteryReadings(devices, _fastPairBatteryService.GetLatestReading);
             }
 
             return new BluetoothScanResult(devices, BluetoothAvailability.Available);
@@ -388,53 +387,34 @@ internal sealed class BluetoothBatteryService : IDisposable
             : attempt.Failed && device.MeasuredAt is null ? device with { ReadFailed = true } : device).ToArray();
     }
 
-    private IReadOnlyList<BluetoothBatteryDevice> ApplyFastPairBatteryReading(
-        IReadOnlyList<BluetoothBatteryDevice> devices)
+    internal static IReadOnlyList<BluetoothBatteryDevice> ApplyFastPairBatteryReadings(
+        IReadOnlyList<BluetoothBatteryDevice> devices, Func<string?, FastPairBatteryReading?> find)
     {
-        var candidates = devices
-            .Where(device =>
-                IsLikelyTws(device) &&
-                device.IsConnected != false &&
-                device.Components is null)
-            .ToArray();
-
-        var exactMatches = candidates
-            .Select(device => new
-            {
-                Device = device,
-                Reading = _fastPairBatteryService.GetLatestReading(device.Address)
-            })
-            .Where(match => match.Reading?.ShouldShow == true)
-            .ToArray();
-
-        BluetoothBatteryDevice? target;
-        FastPairBatteryReading? reading;
-        if (exactMatches.Length == 1)
+        BluetoothBatteryDevice[]? updated = null;
+        var candidateCount = 0;
+        var single = -1;
+        for (var i = 0; i < devices.Count; i++)
         {
-            target = exactMatches[0].Device;
-            reading = exactMatches[0].Reading;
-        }
-        else if (exactMatches.Length == 0 && candidates.Length == 1)
-        {
-            target = candidates[0];
-            reading = _fastPairBatteryService.GetLatestReading();
-        }
-        else
-        {
-            return devices;
+            var d = devices[i];
+            if (!IsLikelyTws(d)) continue;
+            // Even a disconnected or already-resolved pair can advertise.
+            candidateCount++;
+            if (d.IsConnected == false || d.Components is not null) continue;
+            single = i;
+            if (string.IsNullOrWhiteSpace(d.Address) || find(d.Address) is not { ShouldShow: true } exact) continue;
+            updated ??= devices.ToArray();
+            updated[i] = ApplyComponentReading(d, exact.Battery, BatteryReadingSource.GoogleFastPairAdvertisement);
         }
 
-        if (reading?.ShouldShow != true)
+        // A rotating BLE address may not match the paired address. Do not assign
+        // a nearby packet by signal strength when multiple targets are possible.
+        if (updated is null && candidateCount == 1 && single >= 0 && find(null) is { ShouldShow: true } fallback)
         {
-            return devices;
+            updated = devices.ToArray();
+            updated[single] = ApplyComponentReading(devices[single], fallback.Battery,
+                BatteryReadingSource.GoogleFastPairAdvertisement);
         }
-
-        return devices.Select(device => device.Id == target.Id
-            ? ApplyComponentReading(
-                device,
-                reading.Battery,
-                BatteryReadingSource.GoogleFastPairAdvertisement)
-            : device).ToArray();
+        return updated ?? devices;
     }
 
     private static BluetoothBatteryDevice ApplyComponentReading(

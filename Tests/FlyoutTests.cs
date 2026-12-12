@@ -32,16 +32,6 @@ internal static class FlyoutTests
         var offline = new BluetoothBatteryDevice("off", "DualSense", 1, false, null, null);
         var unknown = new BluetoothBatteryDevice("unknown", "Speaker", 3, null, null, null);
         BluetoothBatteryDevice[] devices = [offline, keyboard, unknown, mouse, buds];
-        var session = TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available, [buds], []);
-        var retained = buds with { IsConnected = null };
-        Check(session.Count == 1 && TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available,
-            [retained], session).SetEquals(session), "Transient unknown connection keeps the gaming session");
-        foreach (var unavailable in new[] { BluetoothAvailability.TurnedOff, BluetoothAvailability.NotFound })
-        {
-            var ended = TrayApplicationContext.GamingSessionKeys(unavailable, [retained], session);
-            var resumed = TrayApplicationContext.GamingSessionKeys(BluetoothAvailability.Available, [buds], ended);
-            Check(ended.Count == 0 && resumed.Except(ended).Count() == 1, "Radio recovery starts a new gaming session");
-        }
         Check(TrayCharge.Select(devices, true, _ => false) is { Percent:18, Component:"BatteryCase" }, "Lowest case");
         Check(TrayCharge.Select(devices, false, d => d == offline)?.Device == mouse, "Offline priority fallback");
         Check(TrayCharge.Select(devices, false, d => d == buds) is { Percent:76, Component:"RightBud" }, "Pinned earbuds");
@@ -77,6 +67,32 @@ internal static class FlyoutTests
             using var stale = TrayIconRenderer.CreateBitmap(75, style, 20, true, paletteTest);
             using var gray = TrayIconRenderer.CreateBitmap(75, style, 20, true);
             Check(!Different(stale, gray), "Stale values keep fixed styling");
+        }
+        using (var cached = new TrayIconImage())
+        using (var tray = new NotifyIcon())
+        {
+            var config = new AppSettings();
+            var current = new TrayReading(mouse, true, 20);
+            cached.Apply(tray, current, config);
+            var previous = tray.Icon;
+            cached.Apply(tray, current with { Device = mouse with { Name = "Renamed", MeasuredAt = DateTimeOffset.UtcNow } }, config);
+            Check(ReferenceEquals(previous, tray.Icon), "Updated metadata preserves native image");
+            void Changes(TrayReading reading)
+            {
+                previous = tray.Icon;
+                cached.Apply(tray, reading, config);
+                Check(!ReferenceEquals(previous, tray.Icon), "Changed tray appearance must render again");
+            }
+            Changes(current with { Current = false });
+            Changes(current);
+            Changes(current with { Threshold = 45 });
+            Changes(current);
+            config.Palette = paletteTest;
+            Changes(current);
+            config.IconStyle = TrayIconStyle.Ring;
+            Changes(current);
+            Changes(current with { Device = keyboard });
+            Changes(current with { Device = null });
         }
         var openedHistory = false;
         using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);

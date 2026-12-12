@@ -2,6 +2,14 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## 1.14.0 - Unreleased
+
+- Prefer the responsive framed CMF battery channel and leave time to try an alternate service after an earbud docks. Retry a failed reading once after eight seconds.
+- Reuse tray icons while the visible charge, style and colors stay the same. Build hidden menu updates on demand.
+- Recheck reading freshness and gaming mode when due. Cancel outstanding gaming requests on disconnect.
+- Read BLE Battery Level Status when a Battery Service has no usable Battery Level. Ignore absent batteries and missing percentages.
+- Apply exact Fast Pair matches to multiple headsets at once. Limit cached AirPods and Fast Pair broadcasts to 64 addresses per provider.
+
 ## 1.13.0 - 2026-12-12
 
 - Set individual device polling intervals of 30 seconds, one minute or five minutes, or inherit the global interval.

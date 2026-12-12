@@ -24,7 +24,7 @@ internal sealed class NothingBatteryService
     private const ushort BatteryEvent = 0xE001;
 
     private static readonly Guid PreferredServiceUuid = new("DF21FE2C-2515-4FDB-8886-F12C4D67927C");
-    // CMF exposes the control protocol separately from the battery/status service.
+    // CMF Buds Pro 2 answers framed battery queries on its control channel.
     private static readonly Guid ControlServiceUuid = new("AEAC4A03-DFF5-498F-843A-34487CF133EB");
     private static readonly Guid SerialPortUuid = RfcommServiceId.SerialPort.Uuid;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(45);
@@ -75,6 +75,7 @@ internal sealed class NothingBatteryService
             await deviceLock.WaitAsync(cancellation.Token);
             acquired = true;
             var reading = await _read(address, timeout, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
             if (reading is not null)
             {
                 lock (_syncRoot)
@@ -108,38 +109,46 @@ internal sealed class NothingBatteryService
         }
 
         var result = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached).AsTask(cancellationToken);
-        if (result.Error != BluetoothError.Success)
-        {
-            throw new IOException();
-        }
-
-        var services = result.Services
-            .Where(service => IsCandidateService(service.ServiceId.Uuid))
-            .OrderBy(service => ServicePriority(service.ServiceId.Uuid))
-            .ToArray();
-
-        var failed = false;
         try
         {
-            foreach (var service in services)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    var reading = await TryReadServiceAsync(service, timeout, cancellationToken);
-                    if (reading is not null) return reading;
-                }
-                catch (Exception) when (!cancellationToken.IsCancellationRequested)
-                {
-                    failed = true;
-                }
-            }
+            if (result.Error != BluetoothError.Success) throw new IOException();
+            var services = result.Services
+                .Where(service => IsCandidateService(service.ServiceId.Uuid))
+                .OrderBy(service => BatteryPriority(service.ServiceId.Uuid))
+                .ToArray();
+            return await ReadChannelsAsync(services.Length, timeout, cancellationToken,
+                (index, token) => TryReadServiceAsync(services[index], timeout, token));
         }
         finally
         {
             foreach (var service in result.Services) service.Dispose();
         }
-        if (failed) throw new IOException();
+    }
+
+    internal static int BatteryPriority(Guid uuid) => uuid == ControlServiceUuid ? -1 : ServicePriority(uuid);
+
+    internal static async Task<TwsBatteryReading?> ReadChannelsAsync(int count, TimeSpan timeout,
+        CancellationToken cancellationToken, Func<int, CancellationToken, Task<TwsBatteryReading?>> read)
+    {
+        // Reserve time for a second endpoint if the current one accepts the
+        // connection but stops replying when one earbud docks.
+        for (var i = 0; i < count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (i + 1 < count) attempt.CancelAfter(timeout / 2);
+            try
+            {
+                var reading = await read(i, attempt.Token);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (reading?.HasKnownLevel == true) return reading;
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested && i + 1 < count)
+            {
+                // Dispose the first session before trying the next one.
+            }
+        }
+        if (count > 0) throw new IOException("No battery report from any RFCOMM channel.");
         return null;
     }
 
@@ -195,11 +204,13 @@ internal sealed class NothingBatteryService
         byte sequence = 1;
         var probe = BuildFrame(GetProtocolVersion, [], sequence++);
         var legacyProbe = new byte[] { 0x02, 0x03, 0x00, 0x00 };
-        writer.WriteBytes(probe.Concat(legacyProbe).ToArray());
+        var framed = service.ServiceId.Uuid == ControlServiceUuid;
+        writer.WriteBytes(framed ? probe : probe.Concat(legacyProbe).ToArray());
         await writer.StoreAsync().AsTask(cancellationToken).WaitAsync(TimeSpan.FromSeconds(1));
 
         var buffer = new List<byte>();
-        var deadline = DateTimeOffset.UtcNow + timeout;
+        var started = DateTimeOffset.UtcNow;
+        var deadline = started + timeout;
         var activationSent = false;
         var batteryQuerySent = false;
         var activationSentAt = DateTimeOffset.MinValue;
@@ -207,7 +218,9 @@ internal sealed class NothingBatteryService
 
         while (DateTimeOffset.UtcNow < deadline)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero) break;
             var readWindow = remaining < TimeSpan.FromMilliseconds(500)
                 ? remaining
                 : TimeSpan.FromMilliseconds(500);
@@ -219,12 +232,10 @@ internal sealed class NothingBatteryService
                 pendingRead ??= reader.LoadAsync(256).AsTask(cancellationToken);
                 var loaded = await pendingRead.WaitAsync(readWindow, cancellationToken);
                 pendingRead = null;
-                if (loaded > 0)
-                {
-                    var bytes = new byte[loaded];
-                    reader.ReadBytes(bytes);
-                    buffer.AddRange(bytes);
-                }
+                if (loaded == 0) return null; // The remote end closed during a handoff.
+                var bytes = new byte[loaded];
+                reader.ReadBytes(bytes);
+                buffer.AddRange(bytes);
             }
             catch (TimeoutException)
             {
@@ -247,7 +258,8 @@ internal sealed class NothingBatteryService
 
             if (!batteryQuerySent &&
                 (parsed.ActivationAcknowledged ||
-                 activationSent && DateTimeOffset.UtcNow - activationSentAt >= TimeSpan.FromMilliseconds(700)))
+                 activationSent && DateTimeOffset.UtcNow - activationSentAt >= TimeSpan.FromMilliseconds(700) ||
+                 framed && !activationSent && DateTimeOffset.UtcNow - started >= TimeSpan.FromMilliseconds(600)))
             {
                 writer.WriteBytes(BuildFrame(GetBattery, [], sequence++));
                 await writer.StoreAsync().AsTask(cancellationToken).WaitAsync(TimeSpan.FromSeconds(1));

@@ -26,3 +26,11 @@ Availability of per-component reports depends on the device, firmware and transp
 - Enable hotkeys. Check panel visibility and manual refresh, then disable them and verify the shortcuts are released.
 - Configure a mouse for five minutes and headphones for 30 seconds. Confirm a headphone poll leaves the mouse timestamp unchanged. Reconnect the mouse before its deadline.
 - In a disposable portable folder test cancellation, a normal update and backup restoration with two consecutive releases.
+
+## Additional checks for 1.14
+
+- Leave the tray idle with one and three icons. Let a reading expire, then refresh with the same percentage. Check the gray underline and tooltip in both directions.
+- Rename a device without changing its level. The tooltip and the first right-click menu should show the new name. Repeat after changing the language and palette.
+- Reconnect a headset during a gaming mode read. The new connection should only show its own result.
+- With two Fast Pair headsets, compare both component readings with their companion apps and check that unmatched reports stay unassigned.
+- On an accessory with Battery Level Status and no readable ordinary level, look for GATT Status in the tooltip. Compare the percentage to the device. Record unsupported hardware as untested.

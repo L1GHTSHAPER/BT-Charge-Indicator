@@ -480,4 +480,6 @@ Windows: {1}
   <data name="InstallReady" xml:space="preserve"><value>Версия {0} установится при выходе. Отменить можно в меню значка в трее.</value></data>
   <data name="CancelUpdate" xml:space="preserve"><value>Отменить установку {0}</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить обновление. Проверьте права на запись или скачайте релиз вручную.</value></data>
+  <data name="ReadFailedSingle" xml:space="preserve"><value>Устройство не ответило</value></data>
+  <data name="ReadFailedCached" xml:space="preserve"><value>Устройство не ответило · Последнее известное</value></data>
 </root>

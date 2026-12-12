@@ -46,7 +46,8 @@ internal enum BatteryReadingSource
     AirPodsAdvertisement,
     GoogleFastPairAdvertisement,
     NothingRfcomm,
-    DualSenseHid
+    DualSenseHid,
+    BluetoothGattStatus
 }
 
 internal enum ReadingAttempt { NoData, Success, Cached, Error }

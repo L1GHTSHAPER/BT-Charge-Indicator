@@ -15,6 +15,7 @@ internal static class TrayToolTip
             BatteryReadingSource.WindowsDeviceProperty => "Windows",
             BatteryReadingSource.BluetoothHfp => "HFP",
             BatteryReadingSource.BluetoothGatt or BatteryReadingSource.BluetoothGattComponents => "GATT",
+            BatteryReadingSource.BluetoothGattStatus => "GATT Status",
             BatteryReadingSource.PlugAndPlay => "PnP",
             BatteryReadingSource.AirPodsAdvertisement => "Continuity",
             BatteryReadingSource.GoogleFastPairAdvertisement => "Fast Pair",

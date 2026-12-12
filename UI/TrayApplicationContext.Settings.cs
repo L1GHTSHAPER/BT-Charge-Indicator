@@ -7,6 +7,13 @@ namespace BTChargeIndicator.UI;
 
 internal sealed partial class TrayApplicationContext
 {
+    private Action<string>? _selectDevice;
+    private void OpenDeviceSettings(BluetoothBatteryDevice device)
+    {
+        OpenSettings(2);
+        _selectDevice?.Invoke(GetDeviceKey(device));
+    }
+
     private void ShowSettings() => OpenSettings(null);
     private void ShowHistory() => OpenSettings(4);
 
@@ -344,6 +351,16 @@ internal sealed partial class TrayApplicationContext
             pinned.Items.AddRange(eligible.Select(GetDisplayName).ToArray());
             pinned.SelectedIndex = 1 + Array.FindIndex(keys, k => string.Equals(k, _settings.SelectedTrayDevice, StringComparison.OrdinalIgnoreCase));
         }
+        _selectDevice = key =>
+        {
+            Reload();
+            var index = Array.FindIndex(devices, d => string.Equals(GetDeviceKey(d), key, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) return;
+            selected.SelectedIndex = index;
+            SelectDevice(index);
+            selected.Focus();
+        };
+        page.Disposed += (_, _) => _selectDevice = null;
         selected.SelectionChangeCommitted += (_, _) => SelectDevice(selected.SelectedIndex);
         page.VisibleChanged += (_, _) => { if (page.Visible) Reload(); };
         void UpdateDevices()

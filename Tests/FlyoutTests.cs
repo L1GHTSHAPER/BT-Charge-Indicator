@@ -94,9 +94,10 @@ internal static class FlyoutTests
             Changes(current with { Device = keyboard });
             Changes(current with { Device = null });
         }
+        string? inspected = null;
         var openedHistory = false;
-        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
-        var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
+        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true, d => inspected = d.Id);
+        var state = new PanelState([Row(buds with { Components = new(82, 76, 18, false, true, false) }), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
             AppText.Get("NoConnected"), AppText.Format("UpdatedAt", DateTime.Today.AddMinutes(872)), false, 20, PanelTheme.Dark);
         panel.Present(state, Point.Empty);
         var list = panel.Controls.OfType<Panel>().Single();
@@ -126,6 +127,10 @@ internal static class FlyoutTests
         Check(list.Controls.Count == 33 && list.VerticalScroll.Visible, "Long lists scroll without truncation");
         panel.UpdateState(state with { Devices = [], Refreshing = true });
         Check(list.Controls.Count == 2 && !list.VerticalScroll.Visible, "Empty state fits with action");
+        panel.UpdateState(state);
+        ((Button)list.Controls["device:mouse"]!).PerformClick();
+        Check(inspected == mouse.Id && !panel.Visible, "Device selects its settings page");
+        panel.Present(state, Point.Empty);
         var until = Environment.TickCount64 + 1500;
         while (panel.Opacity < 1 && Environment.TickCount64 < until)
         {

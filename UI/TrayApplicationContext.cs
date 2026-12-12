@@ -972,7 +972,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _connectionNotifications.Clear();
         if (_flyout is null || _flyout.IsDisposed)
             _flyout = new BatteryFlyout(ShowSettings, () => _ = RefreshAsync(true),
-                OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory);
+                OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory, OpenDeviceSettings);
         _flyout.Present(GetPanelState(), anchor);
     }
 

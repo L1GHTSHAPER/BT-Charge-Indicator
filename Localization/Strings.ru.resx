@@ -482,4 +482,5 @@ Windows: {1}
   <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить обновление. Проверьте права на запись или скачайте релиз вручную.</value></data>
   <data name="ReadFailedSingle" xml:space="preserve"><value>Устройство не ответило</value></data>
   <data name="ReadFailedCached" xml:space="preserve"><value>Устройство не ответило · Последнее известное</value></data>
+  <data name="PanelTitle" xml:space="preserve"><value>Заряд устройств</value></data>
 </root>

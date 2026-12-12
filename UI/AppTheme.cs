@@ -5,13 +5,17 @@ namespace BTChargeIndicator.UI;
 
 internal sealed record AppTheme(bool Dark)
 {
-    public Color Background => Dark ? Color.FromArgb(25,25,31) : Color.FromArgb(245,245,250);
-    public Color Surface => Dark ? Color.FromArgb(38,37,46) : Color.White;
-    public Color Text => Dark ? Color.WhiteSmoke : Color.FromArgb(28,26,35);
-    public Color Muted => Dark ? Color.FromArgb(187,184,200) : Color.FromArgb(91,90,104);
-    public Color Accent => Dark ? Color.FromArgb(197,153,255) : Color.FromArgb(116,50,198);
-    public Color Selected => Dark ? Color.FromArgb(63,47,86) : Color.FromArgb(235,224,253);
-    public Color Line => Dark ? Color.FromArgb(65,63,76) : Color.FromArgb(220,219,229);
+    public Color Background => Dark ? Color.FromArgb(16,20,30) : Color.FromArgb(241,244,250);
+    public Color Surface => Dark ? Color.FromArgb(29,35,49) : Color.White;
+    public Color Text => Dark ? Color.FromArgb(244,247,255) : Color.FromArgb(19,29,51);
+    public Color Muted => Dark ? Color.FromArgb(171,183,205) : Color.FromArgb(85,99,124);
+    public Color Accent => Dark ? Color.FromArgb(162,184,255) : Color.FromArgb(56,83,195);
+    public Color Selected => Dark ? Color.FromArgb(44,57,91) : Color.FromArgb(230,236,255);
+    public Color Line => Dark ? Color.FromArgb(53,63,82) : Color.FromArgb(223,229,241);
+    public Color Good => Dark ? Color.FromArgb(79,220,183) : Color.FromArgb(0,137,108);
+    public Color Low => Dark ? Color.FromArgb(255,136,126) : Color.FromArgb(194,57,55);
+    public Color Warm => Dark ? Color.FromArgb(255,198,101) : Color.FromArgb(171,103,4);
+    public Color Primary => Color.FromArgb(71,98,217);
     public static AppTheme Resolve(PanelTheme preference)
     {
         if (preference != PanelTheme.System) return new(preference == PanelTheme.Dark);

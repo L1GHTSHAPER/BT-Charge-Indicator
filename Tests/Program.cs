@@ -19,6 +19,7 @@ Assert(GattBatteryProvider.Classify(null, 2, 0x010D) == GattBatteryProvider.Batt
     GattBatteryProvider.Classify("Кейс", 1, 0x0106) == GattBatteryProvider.BatteryComponentKind.Case,
     "Ignore vendor codes and ordinals, retain label fallback");
 AdvertisementTests.Run();
+GamingSessionTests.Run();
 GattStatusTests.Run();
 BatteryHistoryTests.Run();
 ChargeLogTests.Run();

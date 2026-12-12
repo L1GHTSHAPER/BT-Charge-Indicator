@@ -461,4 +461,5 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="OneWeek" xml:space="preserve"><value>Last 7 days</value></data>
   <data name="Charging" xml:space="preserve"><value>Charging</value></data>
   <data name="NotCharging" xml:space="preserve"><value>Not charging</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>Could not save settings. Changes may be lost when you exit. Check that your profile folder is writable.</value></data>
 </root>

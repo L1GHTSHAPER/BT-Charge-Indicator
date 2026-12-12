@@ -9,8 +9,6 @@ internal sealed class AppSettings
     public bool SeparateTrayIcons { get; set; }
     public List<string> TrayDeviceKeys { get; set; } = [];
 
-    public bool TraySelectionMissing { get; set; }
-
     public string? SelectedTrayDevice { get; set; }
 
     public int RefreshIntervalSeconds { get; set; } = 60;
@@ -34,6 +32,9 @@ internal sealed class AppSettings
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
 
     public Dictionary<string, DevicePreferences> Devices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsPreferred(string key) =>
+        StringComparer.OrdinalIgnoreCase.Equals(SelectedTrayDevice, key);
 
     public void Normalize()
     {

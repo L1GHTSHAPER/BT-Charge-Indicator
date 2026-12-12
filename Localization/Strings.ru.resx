@@ -461,4 +461,5 @@ Windows: {1}
   <data name="OneWeek" xml:space="preserve"><value>Последние 7 дней</value></data>
   <data name="Charging" xml:space="preserve"><value>Заряжается</value></data>
   <data name="NotCharging" xml:space="preserve"><value>Не заряжается</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>Не удалось сохранить настройки. После выхода изменения могут пропасть. Проверьте права на запись в папку профиля.</value></data>
 </root>

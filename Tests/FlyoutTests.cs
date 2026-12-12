@@ -45,6 +45,11 @@ internal static class FlyoutTests
         static PanelDevice Row(BluetoothBatteryDevice d) => new(d, d.Name, d.Id == "buds", true, null);
         var language = AppText.Culture;
         AppText.Apply(AppLanguage.Russian);
+        var headset = buds with { BatterySource = BatteryReadingSource.NothingRfcomm };
+        var tip = TrayToolTip.Format(headset, headset.Name, false, false);
+        Check(tip.Contains("76%") && tip.Contains("RFCOMM") && tip.Contains(AppText.Get("LastKnown")),
+            "Tooltip identifies last reading, protocol and lowest earbud");
+        Check(!TrayToolTip.Format(offline, offline.Name, false, true).Contains('%'), "Offline tooltip");
         var openedHistory = false;
         using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
         var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],

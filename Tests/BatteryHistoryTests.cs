@@ -39,7 +39,7 @@ internal static class BatteryHistoryTests
             Check(history.IsCurrent("b", later), transition + " accepts new report");
         }
         foreach (var (source, ttl) in new[] {
-            (BatteryReadingSource.NothingRfcomm, 45), (BatteryReadingSource.GoogleFastPairAdvertisement, 120),
+            (BatteryReadingSource.NothingRfcomm, 75), (BatteryReadingSource.GoogleFastPairAdvertisement, 120),
             (BatteryReadingSource.AirPodsAdvertisement, 600), (BatteryReadingSource.BluetoothGatt, 300) })
         {
             var sample = Sample("ttl", 12, source);
@@ -48,6 +48,25 @@ internal static class BatteryHistoryTests
             var replay = history.Observe("ttl", sample, t.AddSeconds(ttl + 1));
             Check(replay.MeasuredAt == t && !history.IsCurrent("ttl", t.AddSeconds(ttl + 1)), "Cache TTL " + source);
         }
+        var polls = 0;
+        var service = new NothingBatteryService((_, _, _) =>
+            Task.FromResult<TwsBatteryReading?>(new TwsBatteryReading(++polls, null, null)));
+        TwsBatteryReading? Read(bool force) => service.ReadWithStatusAsync("AABBCCDDEEFF",
+            TimeSpan.FromSeconds(1), force).GetAwaiter().GetResult().Reading;
+        var initial = Read(true);
+        Check(initial?.LeftPercent == 1 && Read(false) == initial && polls == 1,
+            "Event burst reuses original time and charge");
+        Check(Read(true)?.LeftPercent == 2 && polls == 2, "Scheduled poll bypasses the burst cache");
+        var buds = Sample("buds", 12, BatteryReadingSource.NothingRfcomm);
+        history.Observe("buds", buds, t);
+        Check(!NothingBatteryService.CanReuse(t, t.AddSeconds(60)) &&
+            history.IsCurrent("buds", t.AddSeconds(60)), "Refresh due before display expires");
+        history.Observe("buds", buds with { ReadFailed = true }, t.AddSeconds(61));
+        Check(!history.IsCurrent("buds", t.AddSeconds(61)), "Failed poll cancels grace period");
+        var profile = JsonSerializer.Deserialize<AppSettings>(
+            """{"SelectedTrayDevice":"buds","TraySelectionMissing":true}""")!;
+        Check(!profile.IsPreferred("other") && profile.IsPreferred("BUDS"),
+            "Returning device regains priority even with the legacy missing flag");
         var prop = Sample("p", 40, BatteryReadingSource.BluetoothHfp) with { MeasuredAt = null };
         history.Observe("p", prop, t);
         Check(!history.IsCurrent("p", t), "Undated baseline");

@@ -88,7 +88,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             Interval = _settings.RefreshIntervalSeconds * 1000,
             Enabled = true
         };
-        _refreshTimer.Tick += async (_, _) => await RefreshAsync();
+        _refreshTimer.Tick += async (_, _) => await RefreshAsync(scheduled: true);
 
         _deviceChangeTimer = new System.Windows.Forms.Timer
         {
@@ -199,7 +199,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private async Task<bool> RefreshAsync(bool refreshGattBattery = false)
+    private async Task<bool> RefreshAsync(bool refreshGattBattery = false, bool scheduled = false)
     {
         if (_isExiting || !await _refreshLock.WaitAsync(0))
         {
@@ -212,7 +212,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             var boundary = Interlocked.Read(ref _sessionBoundary);
             var start = DateTimeOffset.UtcNow;
             UpdatePanel();
-            var result = await _bluetoothService.ScanAsync(refreshGattBattery);
+            var result = await _bluetoothService.ScanAsync(refreshGattBattery, refreshNothing: scheduled || refreshGattBattery);
             if (_isExiting)
             {
                 return true;
@@ -259,13 +259,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                     }
                     return resultDevice;
                 }).ToArray();
-                if (_settings.SelectedTrayDevice is { } selectedKey && !_settings.TraySelectionMissing &&
-                    !_devices.Any(d => StringComparer.OrdinalIgnoreCase.Equals(GetDeviceKey(d), selectedKey)))
-                {
-                    _settings.TraySelectionMissing = true;
-                    saveReadings = true;
-                }
-                if (saveReadings) _settingsStore.Save(_settings);
+                if (saveReadings) SaveSettings();
             }
             else
             {
@@ -626,7 +620,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         automatic.Click += async (_, _) =>
         {
             preferences.EnableGamingModeOnConnect = !preferences.EnableGamingModeOnConnect;
-            _settingsStore.Save(_settings);
+            SaveSettings();
             UpdateGamingModeMenuItems(key);
             if (preferences.EnableGamingModeOnConnect && IsGamingDeviceConnected(key))
             {
@@ -922,7 +916,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         if (_settings.SeparateTrayIcons) return AppText.Get("NoSelectedOnline");
         if (_settings.SelectedTrayDevice is { } key)
         {
-            if (_settings.TraySelectionMissing) return AppText.Get("ChooseAgain");
             var selected = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(GetDeviceKey(d), key));
             if (selected is null) return AppText.Get("ChooseAgain");
             var reason = selected.IsConnected == false ? AppText.Get("NotConnectedState") : ReadingStatus(selected);
@@ -938,12 +931,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private string DeviceToolTip(BluetoothBatteryDevice d)
     {
-        var status = !d.BatteryPercent.HasValue ? AppText.Get("NoData") :
-            IsCurrent(d) ? AppText.Get("CurrentReading") : AppText.Get("LastKnown");
-        var value = d.BatteryPercent.HasValue ? $" {d.BatteryPercent}%" : "";
-        var part = TrayCharge.FromDevice(d, _settings.IncludeCaseInTray)?.Component;
-        var component = part is null ? "" : " · " + AppText.Get(part);
-        return $"{status}{value}{component} · {GetDisplayName(d)}";
+        return TrayToolTip.Format(d, GetDisplayName(d), IsCurrent(d), _settings.IncludeCaseInTray);
     }
 
     private BluetoothBatteryDevice? ForTray(BluetoothBatteryDevice device) =>
@@ -955,8 +943,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         if (_settings.SeparateTrayIcons) return SeparateDevices().FirstOrDefault();
         if (_availability != BluetoothAvailability.Available) return null;
         var eligible = _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon).ToArray();
-        bool Preferred(BluetoothBatteryDevice d) => !_settings.TraySelectionMissing &&
-            StringComparer.OrdinalIgnoreCase.Equals(GetDeviceKey(d), _settings.SelectedTrayDevice);
+        bool Preferred(BluetoothBatteryDevice d) => _settings.IsPreferred(GetDeviceKey(d));
         var reading = TrayCharge.Select(eligible, _settings.IncludeCaseInTray, Preferred, IsCurrent);
         return reading is null ? null : reading.Device with { BatteryPercent = reading.Percent };
     }
@@ -1036,9 +1023,23 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         return parts.Count == 0 ? string.Empty : $"  [{string.Join(" · ", parts)}]";
     }
 
+    private bool _saveWarningShown;
+
+    private void SaveSettings()
+    {
+        if (_settingsStore.Save(_settings))
+        {
+            _saveWarningShown = false;
+            return;
+        }
+        if (_saveWarningShown || _isExiting) return;
+        _saveWarningShown = true;
+        _notifyIcon.ShowBalloonTip(5000, "BT Charge Indicator", AppText.Get("SettingsSaveFailed"), ToolTipIcon.Warning);
+    }
+
     private void SaveDeviceSettings(bool updateIcon = true)
     {
-        _settingsStore.Save(_settings);
+        SaveSettings();
         if (updateIcon)
         {
             UpdateTrayIcon();
@@ -1107,7 +1108,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         {
             var release = await _updateService.GetLatestReleaseAsync();
             _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
-            _settingsStore.Save(_settings);
+            SaveSettings();
 
             if (release is not null && UpdateService.IsNewerThanCurrent(release))
             {

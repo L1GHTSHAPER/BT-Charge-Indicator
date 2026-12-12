@@ -124,7 +124,7 @@ internal sealed partial class TrayApplicationContext
             {
                 _settings.RefreshIntervalSeconds = intervals[index];
                 _refreshTimer.Interval = intervals[index] * 1000;
-                _settingsStore.Save(_settings);
+                SaveSettings();
             });
         var startup = Option(page, "StartWithWindows", AutoStartManager.IsEnabled, enabled =>
         {
@@ -139,7 +139,7 @@ internal sealed partial class TrayApplicationContext
         Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
         {
             _settings.CheckForUpdatesAutomatically = enabled;
-            _settingsStore.Save(_settings);
+            SaveSettings();
         });
         Command(page, "LowLatencyMenu", ShowLowLatencyModeHelp);
         Command(page, "BluetoothSettings", OpenBluetoothSettings);
@@ -197,7 +197,6 @@ internal sealed partial class TrayApplicationContext
         BluetoothBatteryDevice? selection = null;
         var pinned = Choice(page, "PreferredDevice", [], -1, index =>
         {
-            _settings.TraySelectionMissing = false;
             _settings.SelectedTrayDevice = index > 0 ? keys[index-1] : null;
             SaveDeviceSettings();
         });
@@ -283,23 +282,23 @@ internal sealed partial class TrayApplicationContext
         {
             _settings.LowBatteryNotifications = enabled;
             if (!enabled) _lowBatteryNotifications.Clear();
-            _settingsStore.Save(_settings);
+            SaveSettings();
         });
         Option(page, "BatterySound", _settings.BatterySound, enabled =>
         {
             _settings.BatterySound = enabled;
-            _settingsStore.Save(_settings);
+            SaveSettings();
         });
         Option(page, "QuietFullscreen", _settings.QuietFullscreen, enabled =>
         {
             _settings.QuietFullscreen = enabled;
-            _settingsStore.Save(_settings);
+            SaveSettings();
         });
         Option(page, "ConnectionCards", _settings.ConnectionNotifications, enabled =>
         {
             _settings.ConnectionNotifications = enabled;
             if (!enabled) _connectionNotifications.Clear();
-            _settingsStore.Save(_settings);
+            SaveSettings();
         });
         var examples = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
         page.Controls.Add(examples);

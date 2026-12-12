@@ -11,7 +11,7 @@ The table describes what the app can read. A protocol implementation or a screen
 | Apple AirPods | Continuity advertisements | Left, right, case when broadcast | No | Pending |
 | Sony DualSense / DualSense Edge | Bluetooth HID | Single level | No | Pending |
 | UGREEN Studio Pro (HP206) | Windows if available | Single level | Supported by protocol | Pending |
-| BLE accessories with SIG left/right descriptors (1.12 preview) | GATT Battery Service | Left and right | Device dependent | Pending |
+| BLE accessories with SIG left/right descriptors | GATT Battery Service | Left and right | Device dependent | Pending |
 | A4Tech Bloody M320 | No reading reported on Windows 10 | Unknown | No | [Open report #3](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/issues/3) |
 
 Other headphones, controllers, mice, keyboards and speakers can report a single percentage through Windows, HFP, PnP or BLE GATT. Some Google Fast Pair earbuds and devices with labeled GATT services also report their components. Availability varies across adapters and firmware.

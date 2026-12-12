@@ -42,7 +42,7 @@ Choose a style from **Tray icon style / Вид значка в трее** under 
 
 ### Tray colors and full charge alerts
 
-In the 1.12 preview, choose **Settings → Appearance** and click **Low**, **Medium** or **High** to pick a color. Click **Reset** to restore red, amber and green. Each icon uses the device’s warning threshold. Medium covers the next 20 percentage points. For a 20% threshold the bands are 0–20%, 21–40% and 41–100%. Last-known readings keep their gray tile and dashed underline.
+Choose **Settings → Appearance** and click **Low**, **Medium** or **High** to pick a color. Click **Reset** to restore red, amber and green. Each icon uses the device’s warning threshold. Medium covers the next 20 percentage points. For a 20% threshold the bands are 0–20%, 21–40% and 41–100%. Last-known readings keep their gray tile and dashed underline.
 
 ![Three tray color buttons and reset](tray-colors.png)
 
@@ -66,6 +66,18 @@ The single tray icon prefers current readings. When only an old or undated value
 
 Enable **Separate device icons** under **Settings → Appearance**. By default this shows up to three connected devices reporting a battery. To specify which devices to show, right-click the tray icon and open **Devices → Choose up to three devices**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
 
+## Polling and shortcuts
+
+In **Settings → Devices**, select a device and set **Refresh interval** to 30 seconds, one minute, five minutes or the global interval. Windows device discovery and passive advertisement listeners remain shared. The app skips scheduled reads for devices whose interval has not elapsed. A manual refresh or connection change can update readings sooner.
+
+In **Settings → General**, enable **Ctrl+Alt+B** to toggle the panel and **Ctrl+Alt+R** to refresh devices. If another program has claimed either shortcut, both remain off.
+
+## Portable updates
+
+On startup and about once a day the app checks GitHub for a stable release. In **Settings → General**, you can disable checks or opt into automatic downloads and installation on exit. You can also request an update from the tray menu. Keep the standalone file named BTChargeIndicator.exe in a writable folder. WinGet-managed copies should be updated through WinGet.
+
+The app checks the executable against the release asset size, SHA-256 digest and version. A missing digest leaves manual download available. Cancel any pending replacement from the tray menu before exiting. On normal exit the app rechecks the file and keeps the original as BTChargeIndicator.exe.VERSION.bak in the same folder. Start the EXE again to run the new version. To roll back, close the app, move the new EXE aside and restore the backup under its original name.
+
 ## Reading freshness
 
 Freshness starts at receipt of the report. Nothing/CMF readings last 75 seconds, Fast Pair advertisements 2 minutes, AirPods advertisements 10 minutes, and uncached GATT and DualSense HID readings 5 minutes. Windows property, HFP and PnP snapshots have no measurement timestamp. A change within the current connection qualifies for 5 minutes. Repeated snapshots retain their original time. Disconnecting, sleep, Bluetooth off and restarting the app invalidate freshness. The device menu can still show the last known value and diagnostics retain its timestamp. Only current readings can trigger low battery warnings.
@@ -74,4 +86,4 @@ The 75-second limit allows the default one-minute refresh to finish. Scheduled a
 
 ## Privacy
 
-BT Charge Indicator processes Bluetooth device data locally and does not collect analytics or send device information. When automatic update checks are enabled, it contacts only the public GitHub Releases API for this repository; the option can be disabled in **Settings → General**.
+BT Charge Indicator processes Bluetooth device data locally and does not collect analytics or send device information. When update checks are enabled, the app contacts the GitHub Releases API. Requested updates download from GitHub release assets. Disable automatic checks in **Settings → General**.

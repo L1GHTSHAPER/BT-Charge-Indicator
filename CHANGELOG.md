@@ -2,7 +2,12 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
-## 1.12.0 - Unreleased
+## 1.13.0 - 2026-12-12
+
+- Set individual device polling intervals of 30 seconds, one minute or five minutes, or inherit the global interval.
+- Enable Ctrl+Alt+B to toggle the panel and Ctrl+Alt+R to refresh all devices.
+- Download verified stable updates from the tray. Automatic installation on exit is opt-in for standalone copies. Keep the previous EXE as a backup.
+- Generate WinGet manifests from the published x64 executable.
 
 - Choose the low, medium and high charge colors in Appearance. Restore the original colors with Reset.
 - Enable full charge notifications for devices and individual earbuds or cases. Alerts require an observed transition to 100%.

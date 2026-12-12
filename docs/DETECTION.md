@@ -18,6 +18,6 @@ The UGREEN Studio Pro adapter implements the [documented HP206 companion protoco
 
 ## BLE devices with two batteries
 
-The 1.12 preview reads [Battery Service presentation descriptors](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/BAS_v1.1/out/en/index-en.html) through [Windows GATT](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.genericattributeprofile.gattcharacteristic). The Bluetooth SIG namespace assigns [0x010D and 0x010E](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html) to left and right. For other codes the app checks the characteristic label. It never assigns a side based on discovery order.
+BT Charge Indicator reads [Battery Service presentation descriptors](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/BAS_v1.1/out/en/index-en.html) through [Windows GATT](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.genericattributeprofile.gattcharacteristic). The Bluetooth SIG namespace assigns [0x010D and 0x010E](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html) to left and right. For other codes the app checks the characteristic label. It never assigns a side based on discovery order.
 
 See also [reading freshness](GUIDE.md#reading-freshness) and [device reports](COMPATIBILITY.md).

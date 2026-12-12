@@ -13,6 +13,18 @@ internal static class FlyoutTests
         {
             if (!condition) throw new InvalidOperationException(name);
         }
+        using (var owner = new TrayHotkeys(() => { }, () => { }))
+        using (var conflict = new TrayHotkeys(() => { }, () => { }))
+        {
+            if (owner.Enable())
+            {
+                Check(!conflict.Enable() && conflict.Handle == IntPtr.Zero, "Conflicting shortcuts roll back");
+                owner.Disable();
+                Check(conflict.Enable(), "Shortcuts released when disabled");
+                Console.WriteLine("Native shortcut registration and conflict tests passed.");
+            }
+            else Check(owner.Handle == IntPtr.Zero, "No leaked hotkey window on conflict");
+        }
         var buds = new BluetoothBatteryDevice("buds", "CMF Buds Pro 2", 18, true, null, null)
             { Components = new BatteryComponents(82, 76, 18) };
         var mouse = new BluetoothBatteryDevice("mouse", "MX Master 3S", 64, true, null, null);

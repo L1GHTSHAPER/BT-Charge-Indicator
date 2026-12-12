@@ -40,6 +40,14 @@ internal static class PollScheduleTests
         Check(schedule.Deferred(devices, saved, 302000).Count == 0, "Reconnect clears deadlines");
         Check(new DevicePreferences { RefreshIntervalSeconds = -10 }.Interval(60) == 60,
             "Bad interval inherits global value");
+        var failure = new[] { devices[1] with { ReadFailed = true }, devices[0] };
+        schedule.Complete(failure, null, 400000);
+        Check(!schedule.ShouldScan(failure, saved, 407999) && schedule.ShouldScan(failure, saved, 408000),
+            "A channel handoff gets one early retry");
+        var pausedOthers = schedule.Deferred(failure, saved, 408000);
+        Check(pausedOthers.ContainsKey("mouse") && !pausedOthers.ContainsKey("buds"), "Only failed buds retry");
+        schedule.Complete(failure, pausedOthers, 408000);
+        Check(!schedule.ShouldScan(failure, saved, 416000), "Persistent errors do not loop");
         Console.WriteLine("Polling schedule tests passed.");
     }
 }

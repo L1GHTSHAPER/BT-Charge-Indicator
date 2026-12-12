@@ -480,4 +480,6 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="InstallReady" xml:space="preserve"><value>{0} will install on exit. Cancel from the tray menu.</value></data>
   <data name="CancelUpdate" xml:space="preserve"><value>Cancel installation of {0}</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>Could not install the update. Check the folder permissions or download the release manually.</value></data>
+  <data name="ReadFailedSingle" xml:space="preserve"><value>Device did not respond</value></data>
+  <data name="ReadFailedCached" xml:space="preserve"><value>Device did not respond · Last known</value></data>
 </root>

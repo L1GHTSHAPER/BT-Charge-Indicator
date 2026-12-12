@@ -3,11 +3,12 @@ using BTChargeIndicator.Settings;
 
 namespace BTChargeIndicator.Services;
 
-// Keep scheduling time separate from the measurement time. A failed poll
-// still consumes its interval, but never extends the life of a battery value.
+// A transient failure gets one early retry per device. Further failures
+// keep the regular cadence and never extend the original measurement time.
 internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
 {
     private readonly Dictionary<string, long> _last = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _retry = new(StringComparer.OrdinalIgnoreCase);
     private long? _lastScan;
     private long? _nextScan;
 
@@ -15,6 +16,7 @@ internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
 
     private long DueAt(string id, AppSettings settings)
     {
+        if (_retry.TryGetValue(id, out var retry) && retry != long.MaxValue) return retry;
         var interval = settings.Devices.TryGetValue(id, out var pref)
             ? pref.Interval(settings.RefreshIntervalSeconds) : settings.RefreshIntervalSeconds;
         return _last.TryGetValue(id, out var last) ? last + interval * 1000L : 0;
@@ -56,8 +58,15 @@ internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
         {
             var id = key(device);
             active.Add(id);
-            if (deferred is null || !deferred.ContainsKey(id)) _last[id] = started;
+            if (deferred?.ContainsKey(id) == true) continue;
+            _last[id] = started;
+            if (!device.ReadFailed) _retry.Remove(id);
+            else _retry[id] = _retry.ContainsKey(id) ? long.MaxValue : started + 8_000;
         }
-        foreach (var id in _last.Keys.Except(active, _last.Comparer).ToArray()) _last.Remove(id);
+        foreach (var id in _last.Keys.Except(active, _last.Comparer).ToArray())
+        {
+            _last.Remove(id);
+            _retry.Remove(id);
+        }
     }
 }

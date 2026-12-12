@@ -748,7 +748,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private string ReadingStatus(BluetoothBatteryDevice d) =>
         _availability != BluetoothAvailability.Available ? GetEmptyStateText() :
-        d.ReadFailed ? AppText.Get("DeviceReadError") :
+        d.ReadFailed ? AppText.Get(d.BatteryPercent.HasValue ? "ReadFailedCached" : "ReadFailedSingle") :
         IsCurrent(d) ? AppText.Get("CurrentReading") :
         d.BatteryPercent.HasValue ? AppText.Get("LastKnown") : AppText.Get("NoData");
 

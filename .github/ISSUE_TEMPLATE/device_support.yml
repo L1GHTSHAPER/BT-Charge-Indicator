@@ -1,0 +1,43 @@
+name: Device compatibility
+description: Report a working device, missing charge, or incorrect readings.
+title: "[Device] "
+body:
+  - type: markdown
+    attributes:
+      value: Please omit Bluetooth addresses, serial numbers, personal names and raw logs. English and Russian are welcome.
+  - type: input
+    id: model
+    attributes:
+      label: Device model and firmware
+      placeholder: CMF Buds Pro 2, firmware version if known
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: App version, Windows build and Bluetooth adapter
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Does Windows Bluetooth settings show a percentage?
+      options:
+        - "Yes"
+        - "No"
+        - "Unknown"
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What works and what is missing?
+      description: Include connection state, charge, separate components and what happens after reconnecting.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Device diagnostics
+      description: Right-click the tray icon, select the device, then Device diagnostics → Copy diagnostics. Review the text before pasting.
+      render: text

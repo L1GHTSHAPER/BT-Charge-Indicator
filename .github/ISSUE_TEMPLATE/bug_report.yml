@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a problem with the app. For device readings use the compatibility form.
+title: "[Bug] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: App version and Windows build
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include relevant settings. Remove personal data and device identifiers from screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+    validations:
+      required: true

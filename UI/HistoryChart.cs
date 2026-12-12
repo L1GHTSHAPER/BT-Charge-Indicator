@@ -9,6 +9,7 @@ internal sealed class HistoryChart : Control
 {
     private readonly ToolTip _tip = new();
     private ChargeSample[] _samples = [];
+    internal IReadOnlyList<ChargeSample> VisibleSamples => _samples;
     private DateTimeOffset _start;
     private TimeSpan _span;
     private string? _estimate;

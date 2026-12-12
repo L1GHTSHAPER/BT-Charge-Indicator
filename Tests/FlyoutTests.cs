@@ -116,8 +116,11 @@ internal static class FlyoutTests
         window.Show();
         window.SelectPage(1);
         var now = DateTimeOffset.UtcNow;
-        chart.SetData([new(now.AddMinutes(-5), 89, BatteryReadingSource.BluetoothGatt, null, true),
+        chart.SetData([new(now.AddHours(-3), 95, BatteryReadingSource.BluetoothGatt, null, true),
+            new(now.AddMinutes(-5), 89, BatteryReadingSource.BluetoothGatt, null, true),
             new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromHours(1), null);
+        Check(chart.VisibleSamples.Count == 2 && chart.VisibleSamples[0].Level == 89,
+            "CSV snapshot includes only the displayed time range");
         using var screen = new Bitmap(window.Width,window.Height);
         window.DrawToBitmap(screen,new Rectangle(Point.Empty,screen.Size));
         Check(history.Visible && !general.Visible && chart.AccessibleName!.Contains("81%"), "Settings history and chart");

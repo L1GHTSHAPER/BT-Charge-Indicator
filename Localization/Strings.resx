@@ -462,4 +462,8 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="Charging" xml:space="preserve"><value>Charging</value></data>
   <data name="NotCharging" xml:space="preserve"><value>Not charging</value></data>
   <data name="SettingsSaveFailed" xml:space="preserve"><value>Could not save settings. Changes may be lost when you exit. Check that your profile folder is writable.</value></data>
+  <data name="ExportCsv" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Clear device history</value></data>
+  <data name="ClearHistoryPrompt" xml:space="preserve"><value>Delete all recorded history for {0} across all periods? Preferences and the last reading will be kept.</value></data>
+  <data name="HistoryWriteFailed" xml:space="preserve"><value>Could not write the file. Check available space and folder permissions.</value></data>
 </root>

@@ -54,12 +54,13 @@ internal sealed partial class TrayApplicationContext
         return row;
     }
 
-    private static void Command(Control parent, string key, Action run)
+    private static SurfaceButton Command(Control parent, string key, Action run)
     {
         var button = new SurfaceButton { Text = AppText.Get(key) };
         if (parent is FlowLayoutPanel { FlowDirection: FlowDirection.LeftToRight }) button.Width = 240;
         button.Click += (_, _) => run();
         parent.Controls.Add(button);
+        return button;
     }
 
     private void AddHistoryPage(SettingsWindow window)
@@ -71,12 +72,36 @@ internal sealed partial class TrayApplicationContext
         var chart = new HistoryChart();
         page.Controls.Add(chart);
         string[] keys = [];
+        var actions = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        page.Controls.Add(actions);
+        var export = Command(actions, "ExportCsv", () => ExportHistory(window, chart.VisibleSamples));
+        var clear = new SurfaceButton { Text = AppText.Get("ClearHistory"), Width = 240 };
+        actions.Controls.Add(clear);
+        clear.Click += (_, _) =>
+        {
+            if (device.SelectedIndex < 0) return;
+            // A scan can repopulate the selector while the confirmation dialog is open.
+            var key = keys[device.SelectedIndex];
+            var message = AppText.Format("ClearHistoryPrompt", device.Items[device.SelectedIndex]);
+            if (MessageBox.Show(window, message, AppText.Get("ClearHistory"), MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (!_log.TryClear(key))
+            {
+                MessageBox.Show(window, AppText.Get("HistoryWriteFailed"), AppText.Get("History"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            RefreshHistory();
+            UpdatePanel();
+        };
         void Plot()
         {
             var key = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
             var live = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
             chart.SetData(key is null ? [] : _log.Samples(key), DateTimeOffset.UtcNow,
                 ranges[period.SelectedIndex], live is null ? null : EstimateFor(live));
+            export.Enabled = chart.VisibleSamples.Count > 0;
+            clear.Enabled = key is not null && _log.Samples(key).Count > 0;
         }
         void RefreshHistory()
         {
@@ -102,6 +127,27 @@ internal sealed partial class TrayApplicationContext
         _devicesChanged += UpdateIfVisible;
         page.Disposed += (_, _) => _devicesChanged -= UpdateIfVisible;
         RefreshHistory();
+    }
+
+    private static void ExportHistory(Form owner, IReadOnlyList<ChargeSample> samples)
+    {
+        if (samples.Count == 0) return;
+        using var dialog = new SaveFileDialog
+        {
+            Title = AppText.Get("ExportCsv"), FileName = $"battery-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
+            Filter = "CSV (*.csv)|*.csv", DefaultExt = "csv", RestoreDirectory = true
+        };
+        if (dialog.ShowDialog(owner) != DialogResult.OK) return;
+        try
+        {
+            using var writer = new StreamWriter(dialog.FileName);
+            HistoryCsv.Write(writer, samples);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(owner, AppText.Get("HistoryWriteFailed"), AppText.Get("History"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void AddGeneralPage(SettingsWindow tabs, Action relocalize)

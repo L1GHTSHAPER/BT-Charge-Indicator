@@ -114,17 +114,35 @@ internal sealed class ChargeLog
     public void Save(DateTimeOffset now)
     {
         Prune(now);
-        if (!_dirty) return;
+        if (_dirty) TrySave(_series);
+    }
+
+    public bool TryClear(string key)
+    {
+        if (!_series.ContainsKey(key)) return true;
+        // Commit the new snapshot before touching the active session or its forecast.
+        var remaining = new Dictionary<string, List<ChargeSample>>(_series, _series.Comparer);
+        remaining.Remove(key);
+        if (!TrySave(remaining)) return false;
+        _series.Remove(key);
+        EndSession(key);
+        return true;
+    }
+
+    private bool TrySave(Dictionary<string, List<ChargeSample>> series)
+    {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            using (var stream = File.Create(_path + ".tmp")) JsonSerializer.Serialize(stream, _series);
+            using (var stream = File.Create(_path + ".tmp")) JsonSerializer.Serialize(stream, series);
             File.Move(_path + ".tmp", _path, true);
             _dirty = false;
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLogger.Error("Could not save charge history.", ex);
+            return false;
         }
     }
 }

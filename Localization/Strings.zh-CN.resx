@@ -224,7 +224,7 @@ Windows：{1}
   <data name="EstimatePending" xml:space="preserve"><value>至少记录 15 分钟，且电量下降两次、累计下降至少 3% 后可估算。</value></data>
   <data name="EmptyHistory" xml:space="preserve"><value>此时段暂无测量数据</value></data>
   <data name="HistoryStart" xml:space="preserve"><value>新的电量读数将自动显示在这里。</value></data>
-  <data name="LogRetention" xml:space="preserve"><value>测量数据在本机保留 7 天。</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>测量数据在本机最多保留 90 天。</value></data>
   <data name="Period" xml:space="preserve"><value>时间范围</value></data>
   <data name="OneHour" xml:space="preserve"><value>最近一小时</value></data>
   <data name="OneDay" xml:space="preserve"><value>最近 24 小时</value></data>
@@ -282,4 +282,19 @@ Windows：{1}
   <data name="WidgetLocation" xml:space="preserve"><value>显示和位置</value></data>
   <data name="WidgetTip" xml:space="preserve"><value>点击设备即可打开其设置。</value></data>
   <data name="HideWidget" xml:space="preserve"><value>隐藏小组件</value></data>
+  <data name="MonthRange" xml:space="preserve"><value>最近 30 天</value></data>
+  <data name="QuarterRange" xml:space="preserve"><value>最近 90 天</value></data>
+  <data name="DrainRate" xml:space="preserve"><value>平均耗电</value></data>
+  <data name="ObservedRun" xml:space="preserve"><value>最近使用</value></data>
+  <data name="LeftRate" xml:space="preserve"><value>左耳</value></data>
+  <data name="RightRate" xml:space="preserve"><value>右耳</value></data>
+  <data name="RateValue" xml:space="preserve"><value>{0:0.#}%/小时</value></data>
+  <data name="RunValue" xml:space="preserve"><value>{0} 小时 {1:00} 分钟</value></data>
+  <data name="TimeToFull" xml:space="preserve"><value>约 {0} 小时 {1:00} 分钟后充满</value></data>
+  <data name="GraphMode" xml:space="preserve"><value>曲线</value></data>
+  <data name="AllTrends" xml:space="preserve"><value>充放电</value></data>
+  <data name="DischargingOnly" xml:space="preserve"><value>仅放电</value></data>
+  <data name="ChargingOnly" xml:space="preserve"><value>仅充电</value></data>
+  <data name="NoTrend" xml:space="preserve"><value>此模式下暂无变化</value></data>
+  <data name="StatisticsHint" xml:space="preserve"><value>最近使用仅统计所选时段内两次充电之间的实际使用时间。</value></data>
 </root>

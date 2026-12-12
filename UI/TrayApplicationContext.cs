@@ -962,9 +962,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private string? EstimateFor(BluetoothBatteryDevice device)
     {
-        if (!IsCurrent(device) || _log.Estimate(GetDeviceKey(device), DateTimeOffset.UtcNow) is not { } time)
-            return null;
-        return AppText.Format("EstimatedRuntime", (int)time.TotalHours, time.Minutes);
+        if (!IsCurrent(device)) return null;
+        var key = GetDeviceKey(device);
+        var now = DateTimeOffset.UtcNow;
+        if (_log.UntilFull(key, now) is { } full)
+            return AppText.Format("TimeToFull", (int)full.TotalHours, full.Minutes);
+        if (_log.Estimate(key, now) is { } time)
+            return AppText.Format("EstimatedRuntime", (int)time.TotalHours, time.Minutes);
+        return null;
     }
 
     private void NotifyIcon_MouseClick(object? sender, MouseEventArgs e)

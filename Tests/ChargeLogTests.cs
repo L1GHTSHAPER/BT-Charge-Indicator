@@ -35,8 +35,10 @@ internal static class ChargeLogTests
             log.Save(now);
             var restored = new ChargeLog(file);
             Check(restored.Samples("A").Count == 3 && restored.Estimate("a", now) is null, "Persistence without stale forecast");
-            restored.Save(now.AddDays(8));
-            Check(restored.Samples("a").Count == 0, "Seven-day retention");
+            restored.Save(now.AddDays(89));
+            Check(restored.Samples("a").Count == 3, "Older readings retained across the 30-day range");
+            restored.Save(now.AddDays(91));
+            Check(restored.Samples("a").Count == 0, "Ninety-day retention");
             log.Record("a",Sample(0,81) with { MeasuredAt = now.AddMinutes(1) },now.AddMinutes(1));
             Check(log.Estimate("a",now.AddMinutes(1)) is null, "Rising charge resets slope");
             foreach (var age in new[] { 30, 15, 0 })

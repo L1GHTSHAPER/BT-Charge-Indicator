@@ -24,6 +24,7 @@ GamingSessionTests.Run();
 GattStatusTests.Run();
 BatteryHistoryTests.Run();
 ChargeLogTests.Run();
+StatisticsTests.Run();
 FullChargeTests.Run();
 PollScheduleTests.Run();
 await UpdateTests.RunAsync();

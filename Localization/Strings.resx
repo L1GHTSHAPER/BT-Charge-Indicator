@@ -454,7 +454,7 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="EstimatePending" xml:space="preserve"><value>Estimate available after 15+ min and two drops totaling at least 3%.</value></data>
   <data name="EmptyHistory" xml:space="preserve"><value>No measurements for this period</value></data>
   <data name="HistoryStart" xml:space="preserve"><value>New battery readings will appear here automatically.</value></data>
-  <data name="LogRetention" xml:space="preserve"><value>Measurements are stored locally for 7 days.</value></data>
+  <data name="LogRetention" xml:space="preserve"><value>Readings stay on this PC for up to 90 days.</value></data>
   <data name="Period" xml:space="preserve"><value>Period</value></data>
   <data name="OneHour" xml:space="preserve"><value>Last hour</value></data>
   <data name="OneDay" xml:space="preserve"><value>Last 24 hours</value></data>
@@ -512,4 +512,19 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="WidgetLocation" xml:space="preserve"><value>Display and position</value></data>
   <data name="WidgetTip" xml:space="preserve"><value>Click a device to open its settings.</value></data>
   <data name="HideWidget" xml:space="preserve"><value>Hide widget</value></data>
+  <data name="MonthRange" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="QuarterRange" xml:space="preserve"><value>Last 90 days</value></data>
+  <data name="DrainRate" xml:space="preserve"><value>Avg. drain</value></data>
+  <data name="ObservedRun" xml:space="preserve"><value>Last run</value></data>
+  <data name="LeftRate" xml:space="preserve"><value>Left earbud</value></data>
+  <data name="RightRate" xml:space="preserve"><value>Right earbud</value></data>
+  <data name="RateValue" xml:space="preserve"><value>{0:0.#}%/h</value></data>
+  <data name="RunValue" xml:space="preserve"><value>{0} h {1:00} min</value></data>
+  <data name="TimeToFull" xml:space="preserve"><value>Full in ≈ {0} h {1:00} min</value></data>
+  <data name="GraphMode" xml:space="preserve"><value>Graph</value></data>
+  <data name="AllTrends" xml:space="preserve"><value>Charge and discharge</value></data>
+  <data name="DischargingOnly" xml:space="preserve"><value>Discharge only</value></data>
+  <data name="ChargingOnly" xml:space="preserve"><value>Charge only</value></data>
+  <data name="NoTrend" xml:space="preserve"><value>No matching changes</value></data>
+  <data name="StatisticsHint" xml:space="preserve"><value>Last run counts observed use between charges within this period.</value></data>
 </root>

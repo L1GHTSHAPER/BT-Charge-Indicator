@@ -76,10 +76,16 @@ internal sealed partial class TrayApplicationContext
         var page = window.AddPage("History", "\uE9D2");
         SettingsWindow.Section(page, "HistoryRange");
         var device = Choice(page, "DeviceName", [], -1);
-        var ranges = new[] { TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7) };
-        var period = Choice(page, "Period", [AppText.Get("OneHour"), AppText.Get("OneDay"), AppText.Get("OneWeek")], 1);
+        TimeSpan[] ranges = [TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7),
+            TimeSpan.FromDays(30), TimeSpan.FromDays(ChargeLog.RetentionDays)];
+        var period = Choice(page, "Period", [AppText.Get("OneHour"), AppText.Get("OneDay"), AppText.Get("OneWeek"),
+            AppText.Get("MonthRange"), AppText.Get("QuarterRange")], 1);
+        var mode = Choice(page, "GraphMode", [AppText.Get("AllTrends"), AppText.Get("DischargingOnly"),
+            AppText.Get("ChargingOnly")], 0);
         var chart = new HistoryChart();
         page.Controls.Add(chart);
+        page.Controls.Add(new Label { Text = AppText.Get("StatisticsHint"), AutoSize = true,
+            MaximumSize = new Size(SettingsWindow.RowWidth, 0), Margin = new Padding(5,3,0,0) });
         string[] keys = [];
         var actions = SettingsWindow.Pair();
         page.Controls.Add(actions);
@@ -108,13 +114,13 @@ internal sealed partial class TrayApplicationContext
             var key = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
             var live = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
             chart.SetData(key is null ? [] : _log.Samples(key), DateTimeOffset.UtcNow,
-                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live));
+                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live), (GraphMode)mode.SelectedIndex);
             export.Enabled = chart.VisibleSamples.Count > 0;
             clear.Enabled = key is not null && _log.Samples(key).Count > 0;
         }
         void RefreshHistory()
         {
-            if (device.DroppedDown || period.DroppedDown) return;
+            if (device.DroppedDown || period.DroppedDown || mode.DroppedDown) return;
             var previous = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
             keys = GetVisibleDevices().Select(GetDeviceKey).Concat(_log.Keys.Where(key =>
                     _settings.Devices.TryGetValue(key, out var pref) && !pref.IsHidden))
@@ -132,6 +138,7 @@ internal sealed partial class TrayApplicationContext
         void UpdateIfVisible() { if (page.Visible) RefreshHistory(); }
         device.SelectionChangeCommitted += (_, _) => Plot();
         period.SelectionChangeCommitted += (_, _) => Plot();
+        mode.SelectionChangeCommitted += (_, _) => Plot();
         page.VisibleChanged += (_, _) => UpdateIfVisible();
         _devicesChanged += UpdateIfVisible;
         page.Disposed += (_, _) => _devicesChanged -= UpdateIfVisible;

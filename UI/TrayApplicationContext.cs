@@ -177,7 +177,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _nextViewRefresh = Environment.TickCount64 + 15_000;
                 UpdatePanel();
-                if (_preferences is { Visible: true, ActivePage: 4 }) _devicesChanged?.Invoke();
+                if (_preferences is { Visible: true, ActivePage: 2 or 4 }) _devicesChanged?.Invoke();
             }
             var changes = (BluetoothDeviceChangeKind)Interlocked.Exchange(ref _pendingDeviceChanges, 0);
             _deviceChangeRefreshPending |= changes != BluetoothDeviceChangeKind.None;

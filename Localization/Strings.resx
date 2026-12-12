@@ -483,4 +483,19 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ReadFailedSingle" xml:space="preserve"><value>Device did not respond</value></data>
   <data name="ReadFailedCached" xml:space="preserve"><value>Device did not respond · Last known</value></data>
   <data name="PanelTitle" xml:space="preserve"><value>Device batteries</value></data>
+  <data name="GeneralSubtitle" xml:space="preserve"><value>Choose a language, refresh interval and startup options.</value></data>
+  <data name="AppearanceSubtitle" xml:space="preserve"><value>Customize the device panel and tray icons.</value></data>
+  <data name="DevicesSubtitle" xml:space="preserve"><value>Choose which readings and alerts you see for each device.</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>Decide when to receive alerts and play sounds.</value></data>
+  <data name="HistorySubtitle" xml:space="preserve"><value>Explore charge levels and estimated runtime for one device.</value></data>
+  <data name="PreferencesGroup" xml:space="preserve"><value>Language and refresh</value></data>
+  <data name="StartupGroup" xml:space="preserve"><value>Startup and updates</value></data>
+  <data name="LinksGroup" xml:space="preserve"><value>Quick links</value></data>
+  <data name="TrayGroup" xml:space="preserve"><value>Primary icon</value></data>
+  <data name="DeviceGroup" xml:space="preserve"><value>Device preferences</value></data>
+  <data name="BatteryGroup" xml:space="preserve"><value>Battery alerts</value></data>
+  <data name="BehaviorGroup" xml:space="preserve"><value>Sound and connection cards</value></data>
+  <data name="ExamplesGroup" xml:space="preserve"><value>Preview notifications</value></data>
+  <data name="HistoryRange" xml:space="preserve"><value>Device and time range</value></data>
+  <data name="IconGroup" xml:space="preserve"><value>Tray icon</value></data>
 </root>

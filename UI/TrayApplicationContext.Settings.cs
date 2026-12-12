@@ -64,7 +64,7 @@ internal sealed partial class TrayApplicationContext
     private static SurfaceButton Command(Control parent, string key, Action run)
     {
         var button = new SurfaceButton { Text = AppText.Get(key) };
-        if (parent is FlowLayoutPanel { FlowDirection: FlowDirection.LeftToRight }) button.Width = 240;
+        if (parent is FlowLayoutPanel { FlowDirection: FlowDirection.LeftToRight }) button.Width = SettingsWindow.PairWidth;
         button.Click += (_, _) => run();
         parent.Controls.Add(button);
         return button;
@@ -73,16 +73,17 @@ internal sealed partial class TrayApplicationContext
     private void AddHistoryPage(SettingsWindow window)
     {
         var page = window.AddPage("History", "\uE9D2");
+        SettingsWindow.Section(page, "HistoryRange");
         var device = Choice(page, "DeviceName", [], -1);
         var ranges = new[] { TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7) };
         var period = Choice(page, "Period", [AppText.Get("OneHour"), AppText.Get("OneDay"), AppText.Get("OneWeek")], 1);
         var chart = new HistoryChart();
         page.Controls.Add(chart);
         string[] keys = [];
-        var actions = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        var actions = SettingsWindow.Pair();
         page.Controls.Add(actions);
         var export = Command(actions, "ExportCsv", () => ExportHistory(window, chart.VisibleSamples));
-        var clear = new SurfaceButton { Text = AppText.Get("ClearHistory"), Width = 240 };
+        var clear = new SurfaceButton { Text = AppText.Get("ClearHistory"), Width = SettingsWindow.PairWidth };
         actions.Controls.Add(clear);
         clear.Click += (_, _) =>
         {
@@ -160,6 +161,7 @@ internal sealed partial class TrayApplicationContext
     private void AddGeneralPage(SettingsWindow tabs, Action relocalize)
     {
         var page = tabs.AddPage("General", "\uE713");
+        SettingsWindow.Section(page, "PreferencesGroup");
         Choice(page, "Language", [AppText.Get("LanguageAuto"), AppText.Get("LanguageRussian"), AppText.Get("LanguageEnglish")],
             (int)_settings.Language, index =>
             {
@@ -192,6 +194,7 @@ internal sealed partial class TrayApplicationContext
             SaveSettings();
         });
         hotkeys.Click += (_, _) => hotkeys.Checked = _settings.HotkeysEnabled;
+        SettingsWindow.Section(page, "StartupGroup");
         var startup = Option(page, "StartWithWindows", AutoStartManager.IsEnabled, enabled =>
         {
             try { AutoStartManager.SetEnabled(enabled); }
@@ -221,6 +224,7 @@ internal sealed partial class TrayApplicationContext
             install.Checked = false;
             CancelPendingUpdate();
         };
+        SettingsWindow.Section(page, "LinksGroup");
         Command(page, "LowLatencyMenu", ShowLowLatencyModeHelp);
         Command(page, "BluetoothSettings", OpenBluetoothSettings);
     }
@@ -228,24 +232,28 @@ internal sealed partial class TrayApplicationContext
     private void AddAppearancePage(SettingsWindow tabs)
     {
         var page = tabs.AddPage("Appearance", "\uE771");
-        Choice(page, "PanelTheme", [AppText.Get("SystemTheme"), AppText.Get("LightTheme"), AppText.Get("DarkTheme")],
-            (int)_settings.PanelTheme, index =>
-            {
-                _settings.PanelTheme = (PanelTheme)index;
-                tabs.ApplyTheme();
-                SaveDeviceSettings(false);
-            });
+        SettingsWindow.Section(page, "PanelTheme");
+        page.Controls.Add(new ThemePicker(_settings.PanelTheme, theme =>
+        {
+            _settings.PanelTheme = theme;
+            tabs.ApplyTheme();
+            SaveDeviceSettings(false);
+        }));
+        SettingsWindow.Section(page, "IconGroup");
         var styles = Enum.GetValues<TrayIconStyle>();
-        var preview = new PictureBox { Size = new Size(488, 46) };
+        var preview = new PictureBox { Size = new Size(SettingsWindow.RowWidth, 52) };
         preview.Paint += (_, e) =>
         {
-            int size = preview.Height * 3 / 4;
+            var theme = AppTheme.Resolve(_settings.PanelTheme);
+            int size = preview.Height * 2 / 3;
+            Surface.Fill(e.Graphics, theme.Surface, preview.ClientRectangle, size / 3);
             int i = 0;
             foreach (int? level in new int?[] { 100, 73, _settings.LowBatteryThreshold + 10, _settings.LowBatteryThreshold, null })
             {
                 using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold,
                     palette: _settings.Palette);
-                e.Graphics.DrawImage(bitmap, i++ * preview.Width/5, 0, size, size);
+                e.Graphics.DrawImage(bitmap, (2*i++ + 1)*preview.Width/10-size/2,
+                    (preview.Height-size)/2, size, size);
             }
         };
         Choice(page, "TrayIconStyle", styles.Select(style => AppText.Get("Style" + style)).ToArray(),
@@ -282,13 +290,21 @@ internal sealed partial class TrayApplicationContext
         string[] keys = [];
         BluetoothBatteryDevice[] devices = [];
         BluetoothBatteryDevice? selection = null;
+        SettingsWindow.Section(page, "TrayGroup");
         var pinned = Choice(page, "PreferredDevice", [], -1, index =>
         {
             _settings.SelectedTrayDevice = index > 0 ? keys[index-1] : null;
             SaveDeviceSettings();
         });
-        page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(488, 0) });
+        page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(SettingsWindow.RowWidth, 0), Margin = new Padding(5,6,0,0) });
+        SettingsWindow.Section(page, "DeviceGroup");
         var selected = Choice(page, "DeviceName", [], -1);
+        var reading = new Label
+        {
+            Size = new Size(SettingsWindow.RowWidth, 29), AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(5, 0, 0, 4)
+        };
+        page.Controls.Add(reading);
         int?[] intervals = [null, 30, 60, 300];
         var interval = Choice(page, "RefreshInterval", [AppText.Get("InheritInterval"), AppText.Get("Seconds30"),
             AppText.Get("Minute1"), AppText.Get("Minutes5")], 0, index =>
@@ -304,7 +320,7 @@ internal sealed partial class TrayApplicationContext
             if (!value && selection is not null) _lowBatteryNotifications.Remove(selection.Id);
             Edit(p => p.LowBatteryNotifications = value);
         });
-        var actions = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        var actions = SettingsWindow.Pair();
         page.Controls.Add(actions);
         Command(actions, "Rename", () =>
         {
@@ -325,20 +341,31 @@ internal sealed partial class TrayApplicationContext
         {
             selection = index >= 0 ? devices[index] : null;
             var pref = selection is null ? null : GetDevicePreferences(selection);
+            reading.Text = selection is null ? AppText.Get("NoPairedDevices") : DeviceReadingLine(selection);
             interval.SelectedIndex = Math.Max(0, Array.IndexOf(intervals, pref?.RefreshIntervalSeconds));
             interval.Enabled = visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
             visible.Checked = pref?.IsHidden == false;
             tray.Checked = pref?.IncludeInTrayIcon == true;
             notify.Checked = pref?.LowBatteryNotifications == true;
         }
+        string DeviceReadingLine(BluetoothBatteryDevice device)
+        {
+            if (device.IsConnected == false) return AppText.Get("NotConnected");
+            var parts = new List<string> { ReadingStatus(device) };
+            if (device.BatteryPercent is int percent) parts.Add($"{percent}%");
+            if (TrayToolTip.SourceName(device.BatterySource) is { } name) parts.Add(name);
+            if (device.MeasuredAt is { } time)
+                parts.Add(time.ToLocalTime().ToString("g", AppText.Culture));
+            return string.Join("  ·  ", parts);
+        }
         void Reload()
         {
-            var id = selection?.Id;
+            var id = selection is null ? null : GetDeviceKey(selection);
             devices = _devices.OrderBy(GetDisplayName).ToArray();
             selected.Items.Clear();
             selected.Items.AddRange(devices.Select(GetDisplayName).ToArray());
             selected.Enabled = devices.Length > 0;
-            selected.SelectedIndex = devices.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(devices, d => d.Id == id));
+            selected.SelectedIndex = devices.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(devices, d => string.Equals(GetDeviceKey(d), id, StringComparison.OrdinalIgnoreCase)));
             SelectDevice(selected.SelectedIndex);
             ReloadPinned();
         }
@@ -376,6 +403,7 @@ internal sealed partial class TrayApplicationContext
     private void AddNotificationPage(SettingsWindow tabs)
     {
         var page = tabs.AddPage("Notifications", "\uEA8F");
+        SettingsWindow.Section(page, "BatteryGroup");
         var limits = new[] { 10,15,20,25,30,40,50,_settings.LowBatteryThreshold }.Distinct().Order().ToArray();
         Choice(page, "BatteryLimit", limits.Select(n => $"{n}%").ToArray(),
             Array.IndexOf(limits, _settings.LowBatteryThreshold), index =>
@@ -401,6 +429,7 @@ internal sealed partial class TrayApplicationContext
             }
             SaveSettings();
         });
+        SettingsWindow.Section(page, "BehaviorGroup");
         Option(page, "BatterySound", _settings.BatterySound, enabled =>
         {
             _settings.BatterySound = enabled;
@@ -417,7 +446,8 @@ internal sealed partial class TrayApplicationContext
             if (!enabled) _connectionNotifications.Clear();
             SaveSettings();
         });
-        var examples = new FlowLayoutPanel { Size = new Size(502, 55), Margin = Padding.Empty };
+        SettingsWindow.Section(page, "ExamplesGroup");
+        var examples = SettingsWindow.Pair();
         page.Controls.Add(examples);
         Command(examples, "PreviewConnection", () => ShowConnectionPreview(true));
         Command(examples, "PreviewDisconnection", () => ShowConnectionPreview(false));

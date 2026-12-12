@@ -140,6 +140,20 @@ internal static class FlyoutTests
         Check(panel.Opacity == 1, "Opening animation completes");
         panel.Controls.OfType<Button>().Single(b => b.AccessibleName == AppText.Get("History")).PerformClick();
         Check(openedHistory && !panel.Visible, "History shortcut");
+        if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } snapshotPath)
+        {
+            AppText.Apply(AppLanguage.English);
+            using var en = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => {}, _ => {}) { Opacity = 0 };
+            en.Present(state, Point.Empty);
+            foreach (var theme in new[] { PanelTheme.Dark, PanelTheme.Light })
+            {
+                en.UpdateState(state with { Theme = theme, Status = AppText.Format("UpdatedAt", DateTime.Today.AddMinutes(872)) }, true);
+                using var image = new Bitmap(en.Width, en.Height);
+                en.DrawToBitmap(image, en.ClientRectangle);
+                image.Save(Path.Combine(snapshotPath, $"panel-{theme}-en.png"));
+            }
+            AppText.Apply(AppLanguage.Russian);
+        }
         using var menu = new ContextMenuStrip { Opacity = 0, DropShadowEnabled = false };
         var sub = new ToolStripMenuItem("Devices");
         sub.DropDownItems.Add(new ToolStripMenuItem("Device") { Checked = true });
@@ -158,6 +172,9 @@ internal static class FlyoutTests
         using var window = new SettingsWindow(() => PanelTheme.Dark) { Opacity = 0 };
         var general = window.AddPage("General", "\uE713");
         general.Controls.Add(new SwitchRow { Text = "Switch", Checked = true });
+        var selectedTheme = PanelTheme.Dark;
+        var picker = new ThemePicker(selectedTheme, theme => selectedTheme = theme);
+        general.Controls.Add(picker);
         var applied = paletteTest;
         var editor = new TrayPaletteEditor(paletteTest, palette => applied = palette);
         general.Controls.Add(editor);
@@ -166,6 +183,10 @@ internal static class FlyoutTests
         history.Controls.Add(chart);
         window.Finish(0);
         window.Show();
+        ((Button)picker.Controls[1]).PerformClick();
+        Check(selectedTheme == PanelTheme.Light && picker.Controls.OfType<SurfaceButton>().Count(b => b.Selected) == 1 &&
+            picker.Controls[1].AccessibilityObject.State.HasFlag(AccessibleStates.Checked),
+            "Theme picker switches to one active selection");
         Check(editor.Controls[0].AccessibleDescription == "#FF0088" &&
               editor.Controls[3].Right <= editor.ClientSize.Width, "Palette preview fits");
         if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } previewPath)

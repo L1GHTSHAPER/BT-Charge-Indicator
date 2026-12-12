@@ -483,4 +483,19 @@ Windows: {1}
   <data name="ReadFailedSingle" xml:space="preserve"><value>Устройство не ответило</value></data>
   <data name="ReadFailedCached" xml:space="preserve"><value>Устройство не ответило · Последнее известное</value></data>
   <data name="PanelTitle" xml:space="preserve"><value>Заряд устройств</value></data>
+  <data name="GeneralSubtitle" xml:space="preserve"><value>Язык, частота обновления и запуск вместе с Windows.</value></data>
+  <data name="AppearanceSubtitle" xml:space="preserve"><value>Настройте вид панели устройств и значков в трее.</value></data>
+  <data name="DevicesSubtitle" xml:space="preserve"><value>Выберите устройство и настройте его показания и уведомления.</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>Выберите события, о которых хотите получать уведомления.</value></data>
+  <data name="HistorySubtitle" xml:space="preserve"><value>Динамика заряда и прогноз времени работы устройства.</value></data>
+  <data name="PreferencesGroup" xml:space="preserve"><value>Язык и обновление данных</value></data>
+  <data name="StartupGroup" xml:space="preserve"><value>Запуск и обновления</value></data>
+  <data name="LinksGroup" xml:space="preserve"><value>Быстрый доступ</value></data>
+  <data name="TrayGroup" xml:space="preserve"><value>Основной значок</value></data>
+  <data name="DeviceGroup" xml:space="preserve"><value>Параметры устройства</value></data>
+  <data name="BatteryGroup" xml:space="preserve"><value>Уровень заряда</value></data>
+  <data name="BehaviorGroup" xml:space="preserve"><value>Звук и карточки подключения</value></data>
+  <data name="ExamplesGroup" xml:space="preserve"><value>Предпросмотр уведомлений</value></data>
+  <data name="HistoryRange" xml:space="preserve"><value>Устройство и период</value></data>
+  <data name="IconGroup" xml:space="preserve"><value>Значок в трее</value></data>
 </root>

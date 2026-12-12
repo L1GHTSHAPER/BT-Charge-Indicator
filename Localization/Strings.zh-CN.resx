@@ -315,4 +315,6 @@ Windows：{1}
   <data name="ToneMail" xml:space="preserve"><value>邮件</value></data>
   <data name="ToneReminder" xml:space="preserve"><value>提醒</value></data>
   <data name="ToneSms" xml:space="preserve"><value>短信</value></data>
+  <data name="DeviceWarningAlerts" xml:space="preserve"><value>低电量及智能提醒</value></data>
+  <data name="ForecastCharging" xml:space="preserve"><value>预计充满时间</value></data>
 </root>

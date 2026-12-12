@@ -545,4 +545,6 @@ Windows: {1}
   <data name="ToneMail" xml:space="preserve"><value>Почта</value></data>
   <data name="ToneReminder" xml:space="preserve"><value>Напоминание</value></data>
   <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="DeviceWarningAlerts" xml:space="preserve"><value>Низкий заряд и умные уведомления</value></data>
+  <data name="ForecastCharging" xml:space="preserve"><value>Прогноз до полной зарядки</value></data>
 </root>

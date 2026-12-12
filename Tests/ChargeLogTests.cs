@@ -21,6 +21,12 @@ internal static class ChargeLogTests
             };
         try
         {
+            var archive = new ChargeLog(file);
+            for (int i=5000; i>0; i--) archive.Record("archive", Sample(i * 25, 75), now);
+            archive.Save(now);
+            var migrated = new ChargeLog(file);
+            Check(migrated.Samples("archive").Count == 5000, "90-day archive no longer truncated at 4096 samples");
+            Check(migrated.TryClear("archive"), "Archive remains clearable");
             log.Record("a", Sample(35,95) with { Attempt = ReadingAttempt.Cached }, now);
             log.Record("a", Sample(33,91) with { ReadFailed = true }, now);
             log.Record("a", Sample(31,90) with { LastKnownOnly = true }, now);

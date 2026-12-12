@@ -42,14 +42,14 @@ internal sealed class SettingsWindow : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         DoubleBuffered = true;
-        ClientSize = new Size(824, 612);
+        ClientSize = new Size(824, 738);
         Icon = _icon;
         Text = AppText.Get("AppSettings") + " · BT Charge Indicator";
         Font = _bodyFont;
         _title.Font = _titleFont;
         Controls.Add(_title);
         Controls.Add(_subtitle);
-        _close = new SurfaceButton { Text = AppText.Get("Close"), Bounds = new(16,550,188,42),
+        _close = new SurfaceButton { Text = AppText.Get("Close"), Bounds = new(16,676,188,42),
             Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
         _close.Click += (_, _) => Close();
         Controls.Add(_close);
@@ -62,13 +62,13 @@ internal sealed class SettingsWindow : Form
         var index = _pages.Count;
         var page = new FlowLayoutPanel
         {
-            Bounds = new Rectangle(245, 88, 576, 506), AutoScroll = true, WrapContents = false,
+            Bounds = new Rectangle(245, 88, 576, 632), AutoScroll = true, WrapContents = false,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Bottom,
             FlowDirection = FlowDirection.TopDown, Visible = false, Name = key, TabIndex = 10 + index
         };
         var button = new SurfaceButton
         {
-            Text = AppText.Get(key), Glyph = glyph, Bounds = new(14,101+index*52,192,46), TabIndex = index
+            Text = AppText.Get(key), Glyph = glyph, Bounds = new(14,95+index*49,192,45), TabIndex = index
         };
         button.Click += (_, _) => SelectPage(index);
         _pages.Add((page, button));

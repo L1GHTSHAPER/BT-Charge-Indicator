@@ -545,4 +545,6 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ToneMail" xml:space="preserve"><value>Mail</value></data>
   <data name="ToneReminder" xml:space="preserve"><value>Reminder</value></data>
   <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="DeviceWarningAlerts" xml:space="preserve"><value>Low battery and smart alerts</value></data>
+  <data name="ForecastCharging" xml:space="preserve"><value>Estimated time to full</value></data>
 </root>

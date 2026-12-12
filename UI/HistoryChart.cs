@@ -17,6 +17,7 @@ internal sealed class HistoryChart : Control
     private string? _estimate;
     private ChargeSample? _hover;
     private GraphMode _mode;
+    private bool _chargingForecast;
     private BatteryStats _stats;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal AppTheme Colors { get; set; } = new(false);
@@ -28,13 +29,14 @@ internal sealed class HistoryChart : Control
         AccessibleRole = AccessibleRole.Graphic;
     }
 
-    public void SetData(IReadOnlyList<ChargeSample> samples, DateTimeOffset now, TimeSpan span, string? estimate, GraphMode mode = GraphMode.All)
+    public void SetData(IReadOnlyList<ChargeSample> samples, DateTimeOffset now, TimeSpan span, string? estimate, GraphMode mode = GraphMode.All, bool chargingForecast = false)
     {
         _start = now - span;
         _span = span;
         _samples = samples.Where(s => s.Time >= _start && s.Time <= now).ToArray();
         _estimate = estimate;
         _mode = mode;
+        _chargingForecast = chargingForecast;
         _stats = BatteryStats.Calculate(_samples);
         AccessibleName = AppText.Get("History") + " · " + (estimate ?? AppText.Get("EstimatePending")) +
             (_samples.Length > 0 ? " · " + Describe(_samples[^1]) : " · " + AppText.Get("EmptyHistory"));
@@ -105,7 +107,7 @@ internal sealed class HistoryChart : Control
             using var brush = new SolidBrush(color);
             g.DrawString(text,font,brush,x,y);
         }
-        TextAt(AppText.Get("Forecast"),18,13,13,Colors.Muted);
+        TextAt(AppText.Get(_chargingForecast ? "ForecastCharging" : "Forecast"),18,13,13,Colors.Muted);
         if (_samples.Length == 0)
         {
             TextAt("—",18,34,21,Colors.Text);
@@ -167,7 +169,7 @@ internal sealed class HistoryChart : Control
                     else lastDrawn = null;
                     if (_mode == GraphMode.All || link)
                     {
-                        if (_samples.Length < 500 || _hover == sample)
+                        if (_samples.Length < 500 || _hover == sample || !link)
                         {
                             var radius = _hover == sample ? 4 : 2;
                             g.FillEllipse(dot,point.X-radius,point.Y-radius,2*radius,2*radius);

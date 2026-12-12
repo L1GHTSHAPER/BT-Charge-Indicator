@@ -112,9 +112,11 @@ internal sealed partial class TrayApplicationContext
         void Plot()
         {
             var key = device.SelectedIndex >= 0 ? keys[device.SelectedIndex] : null;
-            var live = _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
-            chart.SetData(key is null ? [] : _log.Samples(key), DateTimeOffset.UtcNow,
-                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live), (GraphMode)mode.SelectedIndex);
+            var live = key is null ? null : _devices.FirstOrDefault(d => StringComparer.OrdinalIgnoreCase.Equals(key, GetDeviceKey(d)));
+            var now = DateTimeOffset.UtcNow;
+            bool charging = live is not null && IsCurrent(live) && _log.UntilFull(key!, now).HasValue;
+            chart.SetData(key is null ? [] : _log.Samples(key), now,
+                ranges[period.SelectedIndex], live is null ? null : EstimateFor(live), (GraphMode)mode.SelectedIndex, charging);
             export.Enabled = chart.VisibleSamples.Count > 0;
             clear.Enabled = key is not null && _log.Samples(key).Count > 0;
         }
@@ -328,7 +330,7 @@ internal sealed partial class TrayApplicationContext
             index => Edit(p => p.Tone = tones[index]));
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
-        var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>
+        var notify = Option(page, "DeviceWarningAlerts", false, value =>
         {
             if (!value && selection is not null) _lowBatteryNotifications.Remove(selection.Id);
             Edit(p => p.LowBatteryNotifications = value);
@@ -447,11 +449,13 @@ internal sealed partial class TrayApplicationContext
         Option(page, "RuntimeWarning", _settings.RuntimeWarning, value =>
         {
             _settings.RuntimeWarning = value;
+            _smart.Reset(AlertReason.Runtime);
             SaveSettings();
         });
         Option(page, "BalanceWarning", _settings.BalanceWarning, value =>
         {
             _settings.BalanceWarning = value;
+            _smart.Reset(AlertReason.Imbalance);
             SaveSettings();
         });
         SettingsWindow.Section(page, "QuietHours");

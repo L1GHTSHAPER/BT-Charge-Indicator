@@ -11,6 +11,15 @@ internal sealed class SmartAlerts
     private readonly Dictionary<string, AlertReason> _sent = new(StringComparer.OrdinalIgnoreCase);
 
     public void Clear() => _sent.Clear();
+    public void Reset(AlertReason reason)
+    {
+        foreach (var key in _sent.Keys.ToArray())
+        {
+            var remaining = _sent[key] & ~reason;
+            if (remaining == AlertReason.None) Forget(key);
+            else _sent[key] = remaining;
+        }
+    }
     public void Forget(string key) => _sent.Remove(key);
     public void Retain(IEnumerable<string> keys)
     {

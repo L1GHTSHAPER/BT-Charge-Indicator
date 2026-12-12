@@ -176,6 +176,9 @@ internal static class FlyoutTests
             widget.Present(state with { Devices = [Row(buds) with { LastKnown = true }] }, false, true, Point.Empty);
             Check(!widget.TopMost && widget.Width < fullWidth &&
                 rows.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Compact last known state");
+            widget.Present(state with { Devices = many }, false, false, Point.Empty);
+            Application.DoEvents();
+            Check(rows.VerticalScroll.Visible && rows.Controls.Count == 31, "Widget scrolls long connected lists");
             widget.Present(state with { Devices = [] }, false, false, Point.Empty);
             Check(rows.Controls[0] is Label, "Widget handles an empty scan");
         }
@@ -245,6 +248,15 @@ internal static class FlyoutTests
             new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromHours(1), null);
         Check(chart.VisibleSamples.Count == 2 && chart.VisibleSamples[0].Level == 89,
             "CSV snapshot includes only the displayed time range");
+        foreach (var mode in Enum.GetValues<GraphMode>())
+        {
+            chart.SetData([new(now.AddHours(-1), 85, BatteryReadingSource.BluetoothGatt, null, true),
+                new(now.AddMinutes(-1), 92, BatteryReadingSource.BluetoothGatt, null, false),
+                new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromDays(90), null, mode);
+            using var plot = new Bitmap(chart.Width, chart.Height);
+            chart.DrawToBitmap(plot, chart.ClientRectangle);
+            Check(chart.VisibleSamples.Count == 3, "Chart filters do not discard CSV samples");
+        }
         using var screen = new Bitmap(window.Width,window.Height);
         window.DrawToBitmap(screen,new Rectangle(Point.Empty,screen.Size));
         Check(history.Visible && !general.Visible && chart.AccessibleName!.Contains("81%"), "Settings history and chart");

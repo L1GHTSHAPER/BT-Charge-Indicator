@@ -111,7 +111,10 @@ internal sealed class ChargeLog
     {
         foreach (var (key, values) in _series.ToArray())
         {
-            _dirty |= values.RemoveAll(v => v.Time < now.AddDays(-RetentionDays) || v.Time > now) > 0;
+            // Lists are chronological. Avoid a full 90-day traversal on every scan.
+            var cutoff = now.AddDays(-RetentionDays);
+            if (values.Count > 0 && (values[0].Time < cutoff || values[^1].Time > now))
+                _dirty |= values.RemoveAll(v => v.Time < cutoff || v.Time > now) > 0;
             if (values.Count == 0) { _series.Remove(key); EndSession(key); }
         }
     }

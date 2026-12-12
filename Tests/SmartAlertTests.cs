@@ -48,6 +48,8 @@ internal static class SmartAlertTests
             "Stale or muted readings do not consume alerts");
         Check(Read(29,18) == 0 && Read(32,12) == 0 && Read(30,15) == 0, "No threshold chatter");
         Check(Read(36,9) == 0 && Read(30,15) == both, "Re-arm after recovery");
+        tracker.Reset(AlertReason.Runtime);
+        Check(Read(27,25) == AlertReason.Runtime, "Reset only one kind of alert");
         Check(Read(27,25,charging:true) == 0, "Do not compare ears while one is charging");
         Check(tracker.Evaluate("a", d with { Components = new(null, 25, 1) }, null, cfg, true, false) == 0,
             "No inference from case or missing earbud");

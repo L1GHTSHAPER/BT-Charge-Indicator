@@ -94,6 +94,7 @@ internal sealed class DesktopWidget : Form
         if (TopMost != pinned) TopMost = pinned;
         _pin.BackColor = pinned ? theme.Selected : theme.Background;
         _pin.ForeColor = pinned ? theme.Accent : theme.Muted;
+        _pin.AccessibleDescription = AppText.Get(pinned ? "GamingModeShortOn" : "GamingModeShortOff");
         _pin.Text = pinned ? "\uE77A" : "\uE718";
         if (_dpi != DeviceDpi || theme != _colors || _compact != compact ||
             !_rows.SequenceEqual(rows) || _empty != state.EmptyText)

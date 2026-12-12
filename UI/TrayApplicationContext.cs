@@ -178,6 +178,8 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (Environment.TickCount64 >= _nextViewRefresh)
             {
                 _nextViewRefresh = Environment.TickCount64 + 15_000;
+                if (_settings.QuietHours && _settings.IsQuietAt(DateTime.Now) && _connectionNotifications.IsBusy)
+                    _connectionNotifications.Clear();
                 UpdatePanel();
                 if (_preferences is { Visible: true, ActivePage: 2 or 4 }) _devicesChanged?.Invoke();
             }
@@ -555,7 +557,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         };
         item.DropDownItems.Add(trayItem);
 
-        var notificationItem = new ToolStripMenuItem(AppText.Get("DeviceLowBatteryNotifications"))
+        var notificationItem = new ToolStripMenuItem(AppText.Get("DeviceWarningAlerts"))
         {
             CheckOnClick = true,
             Checked = preferences.LowBatteryNotifications

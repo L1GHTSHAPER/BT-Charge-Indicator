@@ -7,9 +7,10 @@ namespace BTChargeIndicator.UI;
 
 internal static class TrayIconRenderer
 {
-    public static Icon Create(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false)
+    public static Icon Create(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false,
+        TrayPalette? palette = null)
     {
-        using var bitmap = CreateBitmap(percentage, style, lowBatteryThreshold, lastKnown);
+        using var bitmap = CreateBitmap(percentage, style, lowBatteryThreshold, lastKnown, palette);
         var handle = bitmap.GetHicon();
         try
         {
@@ -22,7 +23,8 @@ internal static class TrayIconRenderer
         }
     }
 
-    public static Bitmap CreateBitmap(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false)
+    public static Bitmap CreateBitmap(int? percentage, TrayIconStyle style, int lowBatteryThreshold, bool lastKnown = false,
+        TrayPalette? palette = null)
     {
         var bitmap = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
         try
@@ -36,7 +38,7 @@ internal static class TrayIconRenderer
                 using var underline = new Pen(Color.White, 2) { DashStyle = DashStyle.Dash };
                 graphics.DrawLine(underline, 5, 28, 27, 28);
             }
-            else Draw(graphics, percentage, style, lowBatteryThreshold);
+            else Draw(graphics, percentage, style, lowBatteryThreshold, palette ?? TrayPalette.Default);
             return bitmap;
         }
         catch
@@ -46,7 +48,7 @@ internal static class TrayIconRenderer
         }
     }
 
-    private static void Draw(Graphics graphics, int? percentage, TrayIconStyle style, int lowBatteryThreshold)
+    private static void Draw(Graphics graphics, int? percentage, TrayIconStyle style, int lowBatteryThreshold, TrayPalette palette)
     {
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -54,19 +56,13 @@ internal static class TrayIconRenderer
         graphics.Clear(Color.Transparent);
 
         percentage = percentage is int rawValue ? Math.Clamp(rawValue, 0, 100) : null;
-        var accent = percentage switch
-        {
-            null => Color.FromArgb(105, 112, 122),
-            int value when value <= lowBatteryThreshold => Color.FromArgb(220, 55, 55),
-            int value when value <= Math.Min(lowBatteryThreshold + 20, 100) => Color.FromArgb(235, 145, 35),
-            _ => Color.FromArgb(32, 158, 92)
-        };
+        var accent = palette.Accent(percentage, lowBatteryThreshold);
 
         switch (style)
         {
             case TrayIconStyle.Battery:
                 DrawTile(graphics, accent);
-                DrawBattery(graphics, percentage);
+                DrawBattery(graphics, percentage, Foreground(accent));
                 break;
             case TrayIconStyle.Ring:
                 DrawRing(graphics, percentage, accent, segmented: false);
@@ -94,7 +90,7 @@ internal static class TrayIconRenderer
                 break;
             default:
                 DrawTile(graphics, accent);
-                DrawPercentage(graphics, percentage);
+                DrawPercentage(graphics, percentage, Foreground(accent));
                 break;
         }
 
@@ -216,7 +212,7 @@ internal static class TrayIconRenderer
         using var path = new GraphicsPath();
         path.AddString(text, font.FontFamily, (int)font.Style, font.Size,
             new RectangleF(0, -0.5f, 32, 33), format);
-        using var halo = new Pen(Surface, 2.5f) { LineJoin = LineJoin.Round };
+        using var halo = new Pen(accent.GetBrightness() < 0.25f ? Color.White : Surface, 2.5f) { LineJoin = LineJoin.Round };
         using var fill = new SolidBrush(accent);
         graphics.DrawPath(halo, path);
         graphics.FillPath(fill, path);
@@ -249,7 +245,7 @@ internal static class TrayIconRenderer
         using var border = new Pen(Color.FromArgb(110, Color.White), 1);
         graphics.FillPath(fill, path);
         graphics.DrawPath(border, path);
-        DrawPercentage(graphics, percentage);
+        DrawPercentage(graphics, percentage, Foreground(accent));
     }
 
     private static void DrawGauge(Graphics graphics, int? percentage, Color accent)
@@ -268,9 +264,12 @@ internal static class TrayIconRenderer
         DrawText(graphics, percentage, new RectangleF(7, 8, 18, 17), Color.White, 16);
     }
 
-    private static void DrawPercentage(Graphics graphics, int? percentage)
+    private static Color Foreground(Color fill) =>
+        299 * fill.R + 587 * fill.G + 114 * fill.B > 165000 ? Color.Black : Color.White;
+
+    private static void DrawPercentage(Graphics graphics, int? percentage, Color? ink = null)
     {
-        DrawText(graphics, percentage, new RectangleF(0, -0.5f, 32, 33), Color.White, 27);
+        DrawText(graphics, percentage, new RectangleF(0, -0.5f, 32, 33), ink ?? Color.White, 27);
     }
 
     private static StringFormat CenteredFormat()
@@ -309,18 +308,18 @@ internal static class TrayIconRenderer
         return new Font("Segoe UI", 8, FontStyle.Bold, GraphicsUnit.Pixel);
     }
 
-    private static void DrawBattery(Graphics graphics, int? percentage)
+    private static void DrawBattery(Graphics graphics, int? percentage, Color ink)
     {
         var bodyBounds = new RectangleF(3.5f, 8, 23, 16);
         var innerBounds = new RectangleF(7, 11.5f, 16, 9);
 
         using var bodyPath = RoundedRectangle(bodyBounds, 2.5f);
-        using var outline = new Pen(Color.White, 2.2f)
+        using var outline = new Pen(ink, 2.2f)
         {
             LineJoin = LineJoin.Round
         };
         using var emptyBrush = new SolidBrush(Color.FromArgb(90, Color.Black));
-        using var levelBrush = new SolidBrush(Color.White);
+        using var levelBrush = new SolidBrush(ink);
 
         graphics.FillPath(emptyBrush, bodyPath);
         graphics.DrawPath(outline, bodyPath);

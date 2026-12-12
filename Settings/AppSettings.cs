@@ -17,15 +17,22 @@ internal sealed class AppSettings
 
     public bool LowBatteryNotifications { get; set; } = true;
 
+    public bool FullChargeNotifications { get; set; }
+
     public bool ConnectionNotifications { get; set; } = true;
 
     public TrayIconStyle IconStyle { get; set; } = TrayIconStyle.Percentage;
+
+    public TrayPalette Palette { get; set; } = TrayPalette.Default;
 
     public bool IncludeCaseInTray { get; set; } = true;
     public bool QuietFullscreen { get; set; }
     public bool BatterySound { get; set; } = true;
 
     public PanelTheme PanelTheme { get; set; }
+
+    public bool HotkeysEnabled { get; set; }
+    public bool InstallUpdatesAutomatically { get; set; }
 
     public bool CheckForUpdatesAutomatically { get; set; } = true;
 
@@ -41,6 +48,7 @@ internal sealed class AppSettings
         TrayDeviceKeys = (TrayDeviceKeys ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.Auto;
+        Palette = Palette?.Normalize() ?? TrayPalette.Default;
         PanelTheme = Enum.IsDefined(PanelTheme) ? PanelTheme : PanelTheme.System;
         RefreshIntervalSeconds = RefreshIntervalSeconds is 30 or 60 or 300
             ? RefreshIntervalSeconds
@@ -50,6 +58,7 @@ internal sealed class AppSettings
             ? IconStyle
             : TrayIconStyle.Percentage;
 
+        InstallUpdatesAutomatically &= CheckForUpdatesAutomatically;
         Devices = new Dictionary<string, DevicePreferences>(
             Devices ?? [],
             StringComparer.OrdinalIgnoreCase);
@@ -68,6 +77,11 @@ internal enum AppLanguage
 
 internal sealed class DevicePreferences
 {
+    public int? RefreshIntervalSeconds { get; set; }
+
+    public int Interval(int global) => RefreshIntervalSeconds is 30 or 60 or 300
+        ? RefreshIntervalSeconds.Value : global;
+
     public int? LowBatteryThreshold { get; set; }
 
     public int EffectiveThreshold(int global) => LowBatteryThreshold is >= 5 and <= 50

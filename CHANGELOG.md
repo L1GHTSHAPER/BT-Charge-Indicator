@@ -2,6 +2,18 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## 1.13.0 - 2026-12-12
+
+- Set individual device polling intervals of 30 seconds, one minute or five minutes, or inherit the global interval.
+- Enable Ctrl+Alt+B to toggle the panel and Ctrl+Alt+R to refresh all devices.
+- Download verified stable updates from the tray. Automatic installation on exit is opt-in for standalone copies. Keep the previous EXE as a backup.
+- Generate WinGet manifests from the published x64 executable.
+
+- Choose the low, medium and high charge colors in Appearance. Restore the original colors with Reset.
+- Enable full charge notifications for devices and individual earbuds or cases. Alerts require an observed transition to 100%.
+- Recognize Bluetooth SIG left and right Battery Service descriptors when a BLE accessory omits text labels.
+- Separate GATT reads and battery alert logic from the main scanner and tray controller.
+
 ## 1.11.0 - 2026-12-12
 
 - Export the visible history to CSV without device identifiers or clear one device's entire timeline.

@@ -446,7 +446,7 @@ Windows: {1}
   <data name="PanelPreview" xml:space="preserve"><value>Предпросмотр панели</value></data>
   <data name="ConnectionCards" xml:space="preserve"><value>Карточки подключения и отключения</value></data>
   <data name="QuietFullscreen" xml:space="preserve"><value>Не беспокоить в полноэкранных играх и презентациях</value></data>
-  <data name="BatterySound" xml:space="preserve"><value>Звук уведомления о низком заряде</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Звук уведомлений о заряде</value></data>
   <data name="History" xml:space="preserve"><value>История</value></data>
   <data name="Level" xml:space="preserve"><value>Заряд</value></data>
   <data name="Forecast" xml:space="preserve"><value>Прогноз времени работы</value></data>
@@ -466,4 +466,18 @@ Windows: {1}
   <data name="ClearHistory" xml:space="preserve"><value>Очистить историю</value></data>
   <data name="ClearHistoryPrompt" xml:space="preserve"><value>Удалить историю устройства «{0}» за все периоды? Настройки и последнее показание сохранятся.</value></data>
   <data name="HistoryWriteFailed" xml:space="preserve"><value>Не удалось записать файл. Проверьте свободное место и права на запись в папку.</value></data>
+  <data name="ColorLow" xml:space="preserve"><value>Низкий</value></data>
+  <data name="ColorMedium" xml:space="preserve"><value>Средний</value></data>
+  <data name="ColorHigh" xml:space="preserve"><value>Высокий</value></data>
+  <data name="ResetColors" xml:space="preserve"><value>Сброс</value></data>
+  <data name="FullChargeNotifications" xml:space="preserve"><value>Уведомлять при достижении 100% заряда</value></data>
+  <data name="FullChargeTitle" xml:space="preserve"><value>Заряд достиг 100%</value></data>
+  <data name="InheritInterval" xml:space="preserve"><value>Общий интервал</value></data>
+  <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B — панель · Ctrl+Alt+R — обновить</value></data>
+  <data name="HotkeysBusy" xml:space="preserve"><value>Одно из сочетаний уже занято. Обе горячие клавиши отключены.</value></data>
+  <data name="AutomaticInstall" xml:space="preserve"><value>Автоматически устанавливать обновления при выходе</value></data>
+  <data name="InstallPrompt" xml:space="preserve"><value>Скачать {0} и установить при выходе? Отменить можно в меню значка в трее.</value></data>
+  <data name="InstallReady" xml:space="preserve"><value>Версия {0} установится при выходе. Отменить можно в меню значка в трее.</value></data>
+  <data name="CancelUpdate" xml:space="preserve"><value>Отменить установку {0}</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить обновление. Проверьте права на запись или скачайте релиз вручную.</value></data>
 </root>

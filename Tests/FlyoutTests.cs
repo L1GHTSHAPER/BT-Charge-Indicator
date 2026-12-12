@@ -13,6 +13,18 @@ internal static class FlyoutTests
         {
             if (!condition) throw new InvalidOperationException(name);
         }
+        using (var owner = new TrayHotkeys(() => { }, () => { }))
+        using (var conflict = new TrayHotkeys(() => { }, () => { }))
+        {
+            if (owner.Enable())
+            {
+                Check(!conflict.Enable() && conflict.Handle == IntPtr.Zero, "Conflicting shortcuts roll back");
+                owner.Disable();
+                Check(conflict.Enable(), "Shortcuts released when disabled");
+                Console.WriteLine("Native shortcut registration and conflict tests passed.");
+            }
+            else Check(owner.Handle == IntPtr.Zero, "No leaked hotkey window on conflict");
+        }
         var buds = new BluetoothBatteryDevice("buds", "CMF Buds Pro 2", 18, true, null, null)
             { Components = new BatteryComponents(82, 76, 18) };
         var mouse = new BluetoothBatteryDevice("mouse", "MX Master 3S", 64, true, null, null);
@@ -50,6 +62,22 @@ internal static class FlyoutTests
         Check(tip.Contains("76%") && tip.Contains("RFCOMM") && tip.Contains(AppText.Get("LastKnown")),
             "Tooltip identifies last reading, protocol and lowest earbud");
         Check(!TrayToolTip.Format(offline, offline.Name, false, true).Contains('%'), "Offline tooltip");
+        var paletteTest = new TrayPalette { Low = 0xFF0088, Medium = 0xAF89FF, High = 0x24DDEE };
+        Check(paletteTest.Accent(20, 20).ToArgb() == TrayPalette.Opaque(paletteTest.Low).ToArgb() &&
+              paletteTest.Accent(40, 20).ToArgb() == TrayPalette.Opaque(paletteTest.Medium).ToArgb() &&
+              paletteTest.Accent(41, 20).ToArgb() == TrayPalette.Opaque(paletteTest.High).ToArgb() &&
+              paletteTest.Accent(41, 50) == paletteTest.Accent(20, 20), "Palette respects per-device thresholds");
+        foreach (var style in Enum.GetValues<TrayIconStyle>())
+        {
+            using var sample = TrayIconRenderer.CreateBitmap(75, style, 20, palette: paletteTest);
+            using var standard = TrayIconRenderer.CreateBitmap(75, style, 20);
+            bool Different(Bitmap a, Bitmap b) => Enumerable.Range(0, 32 * 32)
+                .Any(i => a.GetPixel(i % 32, i / 32) != b.GetPixel(i % 32, i / 32));
+            Check(Different(sample, standard), "Custom palette applied to " + style);
+            using var stale = TrayIconRenderer.CreateBitmap(75, style, 20, true, paletteTest);
+            using var gray = TrayIconRenderer.CreateBitmap(75, style, 20, true);
+            Check(!Different(stale, gray), "Stale values keep fixed styling");
+        }
         var openedHistory = false;
         using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
         var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
@@ -109,11 +137,33 @@ internal static class FlyoutTests
         using var window = new SettingsWindow(() => PanelTheme.Dark) { Opacity = 0 };
         var general = window.AddPage("General", "\uE713");
         general.Controls.Add(new SwitchRow { Text = "Switch", Checked = true });
+        var applied = paletteTest;
+        var editor = new TrayPaletteEditor(paletteTest, palette => applied = palette);
+        general.Controls.Add(editor);
         var history = window.AddPage("History", "\uE9D2");
         var chart = new HistoryChart();
         history.Controls.Add(chart);
         window.Finish(0);
         window.Show();
+        Check(editor.Controls[0].AccessibleDescription == "#FF0088" &&
+              editor.Controls[3].Right <= editor.ClientSize.Width, "Palette preview fits");
+        if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } previewPath)
+        {
+            foreach (var languageChoice in new[] { AppLanguage.Russian, AppLanguage.English })
+            {
+                AppText.Apply(languageChoice);
+                using var preview = new TrayPaletteEditor(paletteTest, _ => { });
+                general.Controls.Add(preview);
+                window.ApplyTheme();
+                using var screenshot = new Bitmap(preview.Width, preview.Height);
+                preview.DrawToBitmap(screenshot, preview.ClientRectangle);
+                screenshot.Save(Path.Combine(previewPath, $"colors-{languageChoice}.png"));
+            }
+            AppText.Apply(AppLanguage.Russian);
+        }
+        ((Button)editor.Controls[3]).PerformClick();
+        Check(applied == TrayPalette.Default && editor.Controls[0].AccessibleDescription == "#DC3737",
+            "Restore default colors");
         window.SelectPage(1);
         var now = DateTimeOffset.UtcNow;
         chart.SetData([new(now.AddHours(-3), 95, BatteryReadingSource.BluetoothGatt, null, true),

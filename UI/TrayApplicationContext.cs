@@ -17,9 +17,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _notifyIcon;
     private readonly TrayMenuController _trayMenu;
     private readonly Bitmap _appLogo = AppBranding.CreateLogoBitmap(24);
+    private readonly TrayHotkeys _hotkeys;
+    private readonly PollSchedule _schedule = new(GetDeviceKey);
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly FullChargeTracker _fullCharge = new();
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, GamingModeResult> _gamingModes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _gamingModeCheckedAt = new(StringComparer.OrdinalIgnoreCase);
@@ -53,7 +56,9 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private ReleaseInfo? _availableRelease;
     private Icon? _currentIcon;
     private bool _isExiting;
-    private bool _automaticUpdateCheckStarted;
+    private readonly CancellationTokenSource _updateCancellation = new();
+    private PendingUpdate? _pendingUpdate;
+    private long _nextUpdateCheck;
     private bool _isCheckingUpdates;
     private int _pendingDeviceChanges;
     private bool _processingDeviceChanges;
@@ -85,10 +90,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
         _refreshTimer = new System.Windows.Forms.Timer
         {
-            Interval = _settings.RefreshIntervalSeconds * 1000,
+            Interval = 1000,
             Enabled = true
         };
-        _refreshTimer.Tick += async (_, _) => await RefreshAsync(scheduled: true);
+        _refreshTimer.Tick += async (_, _) =>
+        {
+            if (_schedule.ShouldScan(_devices, _settings, Environment.TickCount64))
+                await RefreshAsync(scheduled: true);
+        };
 
         _deviceChangeTimer = new System.Windows.Forms.Timer
         {
@@ -99,6 +108,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _deviceWatcher.Changed += DeviceWatcher_Changed;
         Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
         _deviceWatcher.Reconnected += RecordReconnect;
+        _hotkeys = new TrayHotkeys(TogglePanel, () => _ = RefreshAsync(refreshGattBattery: true));
+        if (_settings.HotkeysEnabled && !_hotkeys.Enable())
+        {
+            _settings.HotkeysEnabled = false;
+            _notifyIcon.ShowBalloonTip(5000, "BT Charge Indicator", AppText.Get("HotkeysBusy"), ToolTipIcon.Warning);
+        }
         _deviceWatcher.Start();
 
         _ = RefreshAsync(refreshGattBattery: true);
@@ -147,6 +162,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary)
             {
                 _history.EndSessions();
+                _fullCharge.Clear();
                 _log.EndAll();
                 _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
@@ -212,7 +228,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             var boundary = Interlocked.Read(ref _sessionBoundary);
             var start = DateTimeOffset.UtcNow;
             UpdatePanel();
-            var result = await _bluetoothService.ScanAsync(refreshGattBattery, refreshNothing: scheduled || refreshGattBattery);
+            var tick = Environment.TickCount64;
+            var deferred = scheduled ? _schedule.Deferred(_devices, _settings, tick) : null;
+            bool ShouldRead(BluetoothBatteryDevice device) =>
+                deferred is null || !deferred.ContainsKey(GetDeviceKey(device));
+            var delayedHid = deferred?.Values.Where(d => d.ContainerId.HasValue)
+                .Select(d => d.ContainerId!.Value).ToHashSet();
+            var result = await _bluetoothService.ScanAsync(refreshGattBattery,
+                refreshNothing: scheduled || refreshGattBattery, ShouldRead, delayedHid);
             if (_isExiting)
             {
                 return true;
@@ -225,12 +248,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             if (_handledBoundary != boundary || result.Availability != BluetoothAvailability.Available)
             {
                 _history.EndSessions();
+                _fullCharge.Clear();
                 _log.EndAll();
             }
             _handledBoundary = boundary;
             if (result.Availability == BluetoothAvailability.Available)
             {
                 _history.ForgetMissing(result.Devices.Select(GetDeviceKey));
+                _fullCharge.Retain(result.Devices.Select(GetDeviceKey));
                 foreach (var missing in _log.Keys.Except(result.Devices.Select(GetDeviceKey), StringComparer.OrdinalIgnoreCase))
                     _log.EndSession(missing);
                 var saveReadings = false;
@@ -240,13 +265,22 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                     if (_reconnections.TryRemove(d.Id, out var connectedAt))
                     {
                         _history.EndSession(key, connectedAt);
+                        _fullCharge.Forget(key);
                         _log.EndSession(key);
+                    }
+                    else if (d.IsConnected == true && deferred is not null && deferred.TryGetValue(key, out var previous))
+                    {
+                        return previous;
                     }
                     var preferences = GetDevicePreferences(d);
                     if (preferences.LastReading is { Percent: >= 0 and <= 100 } saved)
                         _history.Restore(key, d with { BatteryPercent = saved.Percent, MeasuredAt = saved.Time,
                             Components = saved.Components, BatterySource = saved.Source });
                     var resultDevice = _history.Observe(key, d, start);
+                    if (_settings.FullChargeNotifications && !preferences.IsHidden)
+                        _fullCharge.Observe(key, d, _history.IsCurrent(key, DateTimeOffset.UtcNow),
+                            resultDevice.Attempt == ReadingAttempt.Success);
+                    else _fullCharge.Forget(key);
                     _log.Record(key, resultDevice, DateTimeOffset.UtcNow);
                     if (resultDevice.MeasuredAt is { } time && resultDevice.BatteryPercent is int value)
                     {
@@ -265,6 +299,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _devices = _devices.Select(d => d with { IsConnected = null, Attempt = result.Availability is BluetoothAvailability.Error or BluetoothAvailability.AccessDenied ? ReadingAttempt.Error : ReadingAttempt.NoData }).ToArray();
             }
+            _schedule.Complete(_devices, deferred, tick);
             _log.Save(DateTimeOffset.UtcNow);
             _availability = result.Availability;
             _lastErrorMessage = result.ErrorMessage;
@@ -276,11 +311,11 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
             UpdateTrayIcon();
             ReplaceContextMenu();
-            ShowLowBatteryNotificationIfNeeded();
+            ShowBatteryNotifications();
 
-            if (!_automaticUpdateCheckStarted)
+            if (Environment.TickCount64 >= _nextUpdateCheck)
             {
-                _automaticUpdateCheckStarted = true;
+                _nextUpdateCheck = Environment.TickCount64 + 3600000;
                 _ = CheckForUpdatesIfNeededAsync();
             }
             return true;
@@ -415,21 +450,17 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
 
         var updateItem = new ToolStripMenuItem(
-            _availableRelease is null
-                ? (_isCheckingUpdates ? AppText.Get("CheckingUpdates") : AppText.Get("CheckUpdates"))
-                : AppText.Format("VersionAvailable", _availableRelease.Tag))
+            _pendingUpdate is not null ? AppText.Format("CancelUpdate", _pendingUpdate.Release.Tag) :
+            _isCheckingUpdates ? AppText.Get("CheckingUpdates") :
+            _availableRelease is not null ? AppText.Format("VersionAvailable", _availableRelease.Tag) :
+            AppText.Get("CheckUpdates"))
         {
             Enabled = !_isCheckingUpdates
         };
         updateItem.Click += async (_, _) =>
         {
-            if (_availableRelease is not null)
-            {
-                OpenUrl(_availableRelease.Url);
-                return;
-            }
-
-            await CheckForUpdatesAsync(showResult: true);
+            if (_pendingUpdate is not null) CancelPendingUpdate();
+            else await CheckForUpdatesAsync(showResult: true);
         };
         menu.Items.Add(updateItem);
 
@@ -832,7 +863,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _rendered = ReadingFor(TrayDevice());
         var previousIcon = _currentIcon;
         _currentIcon = TrayIconRenderer.Create(_rendered.Device?.BatteryPercent, _settings.IconStyle,
-            _rendered.Threshold, lastKnown: !_rendered.Current);
+            _rendered.Threshold, lastKnown: !_rendered.Current, palette: _settings.Palette);
         _notifyIcon.Icon = _currentIcon;
         previousIcon?.Dispose();
 
@@ -883,7 +914,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             var (selected, current, threshold) = _extraStates[i];
             var device = selected!;
             var image = TrayIconRenderer.Create(device.BatteryPercent, _settings.IconStyle,
-                threshold, lastKnown: !current);
+                threshold, lastKnown: !current, palette: _settings.Palette);
             if (i == _extraIcons.Count)
             {
                 var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };
@@ -1083,92 +1114,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         dialog.ShowDialog();
     }
 
-    private async Task CheckForUpdatesIfNeededAsync()
-    {
-        if (!_settings.CheckForUpdatesAutomatically ||
-            _settings.LastUpdateCheckUtc is DateTimeOffset lastCheck &&
-            DateTimeOffset.UtcNow - lastCheck < TimeSpan.FromHours(24))
-        {
-            return;
-        }
-
-        await CheckForUpdatesAsync(showResult: false);
-    }
-
-    private async Task CheckForUpdatesAsync(bool showResult)
-    {
-        if (_isCheckingUpdates)
-        {
-            return;
-        }
-
-        _isCheckingUpdates = true;
-        ReplaceContextMenu();
-        try
-        {
-            var release = await _updateService.GetLatestReleaseAsync();
-            _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
-            SaveSettings();
-
-            if (release is not null && UpdateService.IsNewerThanCurrent(release))
-            {
-                _availableRelease = release;
-                if (showResult)
-                {
-                    var open = MessageBox.Show(
-                        AppText.Format("UpdatePrompt", release.Tag),
-                        AppText.Get("UpdateTitle"),
-                        MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Information);
-                    if (open == DialogResult.Yes)
-                    {
-                        OpenUrl(release.Url);
-                    }
-                }
-                else if (!DesktopNotificationService.TryShow(
-                             AppText.Get("UpdateAvailableTitle"),
-                             AppText.Format("UpdateAvailableBody", release.Tag),
-                             AppText.Get("OpenPage"),
-                             release.Url))
-                {
-                    _notifyIcon.ShowBalloonTip(
-                        5000,
-                        AppText.Get("UpdateAvailableTitle"),
-                        AppText.Format("UpdateAvailableBody", release.Tag),
-                        ToolTipIcon.Info);
-                }
-            }
-            else if (showResult)
-            {
-                MessageBox.Show(
-                    AppText.Get("UpToDate"),
-                    AppText.Get("UpdateTitle"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Update check failed.", ex);
-            if (showResult)
-            {
-                MessageBox.Show(
-                    AppText.Format("UpdateCheckError", ex.Message),
-                    AppText.Get("UpdateTitle"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
-        }
-        finally
-        {
-            _isCheckingUpdates = false;
-            if (!_isExiting)
-            {
-                ReplaceContextMenu();
-            }
-        }
-    }
-
     private static void OpenUrl(string url)
     {
         try
@@ -1211,57 +1156,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         };
     }
 
-    private void ConnectionNotifications_Idle(object? sender, EventArgs e)
-    {
-        if (!_isExiting) ShowLowBatteryNotificationIfNeeded();
-    }
-
-    private void ShowLowBatteryNotificationIfNeeded()
-    {
-        var currentlyLow = _devices
-            .Where(device => device is { IsConnected: true, BatteryPercent: not null } &&
-                             GetDevicePreferences(device).ShouldWarn(device.BatteryPercent, IsCurrent(device), _settings.LowBatteryThreshold))
-            .ToArray();
-
-        var recoveredIds = _lowBatteryNotifications
-            .Where(id => currentlyLow.All(device => !string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase)))
-            .ToArray();
-        foreach (var id in recoveredIds)
-        {
-            _lowBatteryNotifications.Remove(id);
-        }
-
-        // Re-evaluate after the final connection card closes. Do not mark devices
-        // as notified while waiting: they may disconnect, recover, or be muted.
-        if (!_settings.LowBatteryNotifications || _connectionNotifications.IsBusy || QuietMode)
-        {
-            return;
-        }
-
-        var newLowDevices = currentlyLow
-            .Where(device => _lowBatteryNotifications.Add(device.Id))
-            .ToArray();
-        if (newLowDevices.Length == 0)
-        {
-            return;
-        }
-
-        var details = string.Join(", ", newLowDevices.Select(FormatLowBatteryDevice));
-        if (!DesktopNotificationService.TryShow(
-                AppText.Get("LowBatteryTitle"),
-                details,
-                AppText.Get("OpenBluetooth"),
-                "ms-settings:bluetooth",
-                allowSnooze: true, silent: !_settings.BatterySound))
-        {
-            _notifyIcon.ShowBalloonTip(
-                5000,
-                AppText.Get("LowBatteryTitle"),
-                details,
-                ToolTipIcon.Warning);
-        }
-    }
-
     private PanelState GetPanelState()
     {
         var devices = (_availability == BluetoothAvailability.Available ? GetVisibleDevices() : []).Select(device =>
@@ -1295,6 +1189,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private void NotifyIcon_MouseClick(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left || _isExiting) return;
+        TogglePanel();
+    }
+
+    private void TogglePanel()
+    {
+        if (_isExiting) return;
         if (_flyout is { Visible: true }) { _flyout.Hide(); return; }
         ShowPanel(Cursor.Position);
     }
@@ -1306,29 +1206,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             _flyout = new BatteryFlyout(ShowSettings, () => _ = RefreshAsync(true),
                 OpenBluetoothSettings, device => _ = RequestGamingModeAsync(device), ShowHistory);
         _flyout.Present(GetPanelState(), anchor);
-    }
-
-    private string FormatLowBatteryDevice(BluetoothBatteryDevice device)
-    {
-        if (device.Components is null)
-        {
-            return $"{GetDisplayName(device)}: {device.BatteryPercent}%";
-        }
-
-        var lowComponents = new[]
-            {
-                (Name: AppText.Get("LeftShort"), Percentage: device.Components.LeftPercent),
-                (Name: AppText.Get("RightShort"), Percentage: device.Components.RightPercent),
-                (Name: AppText.Get("CaseShort"), Percentage: device.Components.CasePercent)
-            }
-            .Where(component => component.Percentage.HasValue &&
-                                component.Percentage <= GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold))
-            .Select(component => $"{component.Name} {component.Percentage}%")
-            .ToArray();
-
-        return lowComponents.Length == 0
-            ? $"{GetDisplayName(device)}: {device.BatteryPercent}%"
-            : $"{GetDisplayName(device)}: {string.Join(" · ", lowComponents)}";
     }
 
     private static void OpenBluetoothSettings()
@@ -1371,6 +1248,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _isExiting = true;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
         _gamingModeCancellation.Cancel();
+        _hotkeys.Dispose();
         _refreshTimer.Stop();
         _deviceChangeTimer.Stop();
         _deviceWatcher.Changed -= DeviceWatcher_Changed;
@@ -1394,7 +1272,20 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             _bluetoothService.Dispose();
             _refreshLock.Dispose();
         }
+        _updateCancellation.Cancel();
         _updateService.Dispose();
+        _updateCancellation.Dispose();
+        if (_pendingUpdate is not null)
+        {
+            try { _pendingUpdate.Install(); }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Could not install update.", ex);
+                MessageBox.Show(AppText.Get("InstallFailed"), AppText.Get("UpdateTitle"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally { _pendingUpdate.Dispose(); }
+        }
         base.ExitThreadCore();
     }
 }

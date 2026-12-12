@@ -446,7 +446,7 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="PanelPreview" xml:space="preserve"><value>Preview panel</value></data>
   <data name="ConnectionCards" xml:space="preserve"><value>Connection and disconnection cards</value></data>
   <data name="QuietFullscreen" xml:space="preserve"><value>Mute alerts during fullscreen games and presentations</value></data>
-  <data name="BatterySound" xml:space="preserve"><value>Low battery notification sound</value></data>
+  <data name="BatterySound" xml:space="preserve"><value>Battery notification sound</value></data>
   <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="Level" xml:space="preserve"><value>Battery</value></data>
   <data name="Forecast" xml:space="preserve"><value>Estimated time remaining</value></data>
@@ -466,4 +466,18 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ClearHistory" xml:space="preserve"><value>Clear device history</value></data>
   <data name="ClearHistoryPrompt" xml:space="preserve"><value>Delete all recorded history for {0} across all periods? Preferences and the last reading will be kept.</value></data>
   <data name="HistoryWriteFailed" xml:space="preserve"><value>Could not write the file. Check available space and folder permissions.</value></data>
+  <data name="ColorLow" xml:space="preserve"><value>Low</value></data>
+  <data name="ColorMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="ColorHigh" xml:space="preserve"><value>High</value></data>
+  <data name="ResetColors" xml:space="preserve"><value>Reset</value></data>
+  <data name="FullChargeNotifications" xml:space="preserve"><value>Notify when charge reaches 100%</value></data>
+  <data name="FullChargeTitle" xml:space="preserve"><value>Fully charged</value></data>
+  <data name="InheritInterval" xml:space="preserve"><value>Use global interval</value></data>
+  <data name="Hotkeys" xml:space="preserve"><value>Ctrl+Alt+B panel · Ctrl+Alt+R refresh</value></data>
+  <data name="HotkeysBusy" xml:space="preserve"><value>A shortcut is already in use. Both shortcuts have been disabled.</value></data>
+  <data name="AutomaticInstall" xml:space="preserve"><value>Install updates automatically on exit</value></data>
+  <data name="InstallPrompt" xml:space="preserve"><value>Download {0} and install it when you exit? You can cancel in the tray menu.</value></data>
+  <data name="InstallReady" xml:space="preserve"><value>{0} will install on exit. Cancel from the tray menu.</value></data>
+  <data name="CancelUpdate" xml:space="preserve"><value>Cancel installation of {0}</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Could not install the update. Check the folder permissions or download the release manually.</value></data>
 </root>

@@ -30,7 +30,10 @@ Windows 10 and 11 · Portable EXE · .NET included · [Release notes and SHA-256
 - Pin a preferred device or show up to three tray icons. Exclude the charging case from the tray percentage.
 - See individual earbud and case levels on compatible models. Check the [device table](docs/COMPATIBILITY.md) for limitations.
 - Set low battery alerts per device, snooze them or silence them during fullscreen games.
-- Explore seven days of charge history and estimated runtime. Version 1.11 adds CSV export and per-device history clearing.
+- Explore seven days of charge history and estimated runtime. Export the chart to CSV or clear a device’s history.
+- [Customize the tray colors](docs/GUIDE.md#tray-colors-and-full-charge-alerts) and get notified when a device reaches 100%.
+- Set a polling interval per device and optionally enable **Ctrl+Alt+B** for the panel and **Ctrl+Alt+R** to refresh.
+- [Install verified updates on exit](docs/GUIDE.md#portable-updates) for the standalone EXE.
 - Switch gaming mode on compatible Nothing/CMF headphones and UGREEN Studio Pro.
 
 ![Connection card preview](docs/connection-animation.gif)

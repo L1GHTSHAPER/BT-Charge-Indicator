@@ -169,9 +169,21 @@ internal sealed partial class TrayApplicationContext
             Array.IndexOf(intervals, _settings.RefreshIntervalSeconds), index =>
             {
                 _settings.RefreshIntervalSeconds = intervals[index];
-                _refreshTimer.Interval = intervals[index] * 1000;
                 SaveSettings();
             });
+        var hotkeys = Option(page, "Hotkeys", _settings.HotkeysEnabled, enabled =>
+        {
+            if (enabled && !_hotkeys.Enable())
+            {
+                MessageBox.Show(tabs, AppText.Get("HotkeysBusy"), AppText.Get("AppSettings"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!enabled) _hotkeys.Disable();
+            _settings.HotkeysEnabled = enabled;
+            SaveSettings();
+        });
+        hotkeys.Click += (_, _) => hotkeys.Checked = _settings.HotkeysEnabled;
         var startup = Option(page, "StartWithWindows", AutoStartManager.IsEnabled, enabled =>
         {
             try { AutoStartManager.SetEnabled(enabled); }
@@ -182,11 +194,25 @@ internal sealed partial class TrayApplicationContext
             }
         });
         startup.Click += (_, _) => startup.Checked = AutoStartManager.IsEnabled;
-        Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
+        var checks = Option(page, "AutomaticUpdates", _settings.CheckForUpdatesAutomatically, enabled =>
         {
             _settings.CheckForUpdatesAutomatically = enabled;
             SaveSettings();
         });
+        var install = Option(page, "AutomaticInstall", _settings.InstallUpdatesAutomatically, enabled =>
+        {
+            _settings.InstallUpdatesAutomatically = enabled;
+            if (!enabled) CancelPendingUpdate();
+            SaveSettings();
+        });
+        install.Enabled = checks.Checked && PendingUpdate.CanInstall;
+        checks.Click += (_, _) =>
+        {
+            install.Enabled = checks.Checked && PendingUpdate.CanInstall;
+            if (checks.Checked) return;
+            install.Checked = false;
+            CancelPendingUpdate();
+        };
         Command(page, "LowLatencyMenu", ShowLowLatencyModeHelp);
         Command(page, "BluetoothSettings", OpenBluetoothSettings);
     }
@@ -207,9 +233,10 @@ internal sealed partial class TrayApplicationContext
         {
             int size = preview.Height * 3 / 4;
             int i = 0;
-            foreach (int? level in new int?[] { 100, 73, 35, 15, null })
+            foreach (int? level in new int?[] { 100, 73, _settings.LowBatteryThreshold + 10, _settings.LowBatteryThreshold, null })
             {
-                using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold);
+                using var bitmap = TrayIconRenderer.CreateBitmap(level, _settings.IconStyle, _settings.LowBatteryThreshold,
+                    palette: _settings.Palette);
                 e.Graphics.DrawImage(bitmap, i++ * preview.Width/5, 0, size, size);
             }
         };
@@ -222,6 +249,12 @@ internal sealed partial class TrayApplicationContext
             });
         preview.VisibleChanged += (_, _) => preview.Invalidate();
         page.Controls.Add(preview);
+        page.Controls.Add(new TrayPaletteEditor(_settings.Palette, palette =>
+        {
+            _settings.Palette = palette;
+            SaveDeviceSettings();
+            preview.Invalidate();
+        }));
         Option(page, "IncludeCase", _settings.IncludeCaseInTray, enabled =>
         {
             _settings.IncludeCaseInTray = enabled;
@@ -248,6 +281,10 @@ internal sealed partial class TrayApplicationContext
         });
         page.Controls.Add(new Label { Text = AppText.Get("TrayFallback"), AutoSize = true, MaximumSize = new Size(488, 0) });
         var selected = Choice(page, "DeviceName", [], -1);
+        int?[] intervals = [null, 30, 60, 300];
+        var interval = Choice(page, "RefreshInterval", [AppText.Get("InheritInterval"), AppText.Get("Seconds30"),
+            AppText.Get("Minute1"), AppText.Get("Minutes5")], 0, index =>
+                Edit(p => p.RefreshIntervalSeconds = intervals[index]));
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
         var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>
@@ -276,7 +313,8 @@ internal sealed partial class TrayApplicationContext
         {
             selection = index >= 0 ? devices[index] : null;
             var pref = selection is null ? null : GetDevicePreferences(selection);
-            visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
+            interval.SelectedIndex = Math.Max(0, Array.IndexOf(intervals, pref?.RefreshIntervalSeconds));
+            interval.Enabled = visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
             visible.Checked = pref?.IsHidden == false;
             tray.Checked = pref?.IncludeInTrayIcon == true;
             notify.Checked = pref?.LowBatteryNotifications == true;
@@ -305,7 +343,7 @@ internal sealed partial class TrayApplicationContext
         page.VisibleChanged += (_, _) => { if (page.Visible) Reload(); };
         void UpdateDevices()
         {
-            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown) Reload();
+            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown && !interval.DroppedDown) Reload();
         }
         _devicesChanged += UpdateDevices;
         page.Disposed += (_, _) => _devicesChanged -= UpdateDevices;
@@ -328,6 +366,17 @@ internal sealed partial class TrayApplicationContext
         {
             _settings.LowBatteryNotifications = enabled;
             if (!enabled) _lowBatteryNotifications.Clear();
+            SaveSettings();
+        });
+        Option(page, "FullChargeNotifications", _settings.FullChargeNotifications, enabled =>
+        {
+            _settings.FullChargeNotifications = enabled;
+            _fullCharge.Clear();
+            if (enabled)
+            {
+                foreach (var device in GetVisibleDevices())
+                    _fullCharge.Observe(GetDeviceKey(device), device, IsCurrent(device), fresh: false);
+            }
             SaveSettings();
         });
         Option(page, "BatterySound", _settings.BatterySound, enabled =>

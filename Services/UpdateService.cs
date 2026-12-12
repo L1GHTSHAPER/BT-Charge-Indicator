@@ -28,18 +28,46 @@ internal sealed class UpdateService : IDisposable
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        var root = document.RootElement;
+        return Parse(document.RootElement);
+    }
+
+    internal const string Releases = "https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases";
+    internal const string FileName = "BTChargeIndicator.exe";
+
+    internal static ReleaseInfo Parse(JsonElement root)
+    {
         var tag = root.GetProperty("tag_name").GetString();
-        var url = root.GetProperty("html_url").GetString();
+        if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean() ||
+            string.IsNullOrEmpty(tag) || !Version.TryParse(tag.AsSpan(1), out var version) ||
+            version.Build < 0 || version.Revision >= 0 || tag != $"v{version}")
+            throw new InvalidDataException("Invalid stable release.");
 
-        if (string.IsNullOrWhiteSpace(tag) ||
-            string.IsNullOrWhiteSpace(url) ||
-            !TryParseVersion(tag, out var version))
+        var download = $"{Releases}/download/{tag}/{FileName}";
+        ReleaseAsset? asset = null;
+        foreach (var item in root.GetProperty("assets").EnumerateArray())
         {
-            return null;
+            if (item.GetProperty("name").GetString() != FileName ||
+                item.GetProperty("browser_download_url").GetString() != download ||
+                !item.TryGetProperty("digest", out var digest) || digest.GetString() is not { } hash ||
+                !System.Text.RegularExpressions.Regex.IsMatch(hash, @"\Asha256:[a-fA-F0-9]{64}\z")) continue;
+            var size = item.GetProperty("size").GetInt64();
+            if (size is > 0 and <= 157286400) asset = new ReleaseAsset(download, size, hash[7..]);
         }
+        return new ReleaseInfo(tag, version, $"{Releases}/tag/{tag}", asset);
+    }
 
-        return new ReleaseInfo(tag, version, url);
+    internal async Task<PendingUpdate> DownloadAsync(ReleaseInfo release, CancellationToken cancellation)
+    {
+        if (release.Asset is not { } asset || !IsNewerThanCurrent(release) || !PendingUpdate.CanInstall)
+            throw new InvalidOperationException();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromMinutes(5));
+        using var response = await _httpClient.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidDataException("Invalid download URL.");
+        await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
+        return await PendingUpdate.StageAsync(release, input, Environment.ProcessPath!, timeout.Token);
     }
 
     public static bool IsNewerThanCurrent(ReleaseInfo release)
@@ -69,4 +97,6 @@ internal sealed class UpdateService : IDisposable
 internal sealed record ReleaseInfo(
     string Tag,
     Version Version,
-    string Url);
+    string Url, ReleaseAsset? Asset);
+
+internal sealed record ReleaseAsset(string Url, long Size, string Sha256);

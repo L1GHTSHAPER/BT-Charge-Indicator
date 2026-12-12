@@ -46,3 +46,14 @@ Update Version and FileVersion in BTChargeIndicator.csproj and add a matching CH
 ```
 
 The Windows workflow builds the executable, checks its file version and prepares the changelog excerpt and SHA-256 file. Pushing a matching version tag such as `v1.11.0` creates a GitHub release draft. Review the attached executable, checksum and release notes before publishing.
+
+## WinGet packaging
+
+Download BTChargeIndicator.exe from the published GitHub release into dist/. Use the published asset so that the hash matches the file WinGet downloads. With PowerShell 7, run the following from the repository root.
+
+```powershell
+$manifest = ./tools/prepare-winget.ps1 -Executable ./dist/BTChargeIndicator.exe
+winget validate --manifest $manifest
+```
+
+Submit only the resulting version directory under manifests/l/L1GHTSHAPER/BTChargeIndicator in a separate pull request to microsoft/winget-pkgs.

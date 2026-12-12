@@ -36,9 +36,19 @@ For compatible connected Nothing/CMF headphones and UGREEN Studio Pro (HP206), u
 
 The app uses Russian when the Windows display language is Russian and English for other display languages. Select **Language / Язык → Automatic (Windows), Русский, or English** under **Settings → General** to choose a language. The selection is saved and applies immediately to menus, dialogs, new Windows notifications, and active connection cards. Device names stay as you entered them. Windows owns the generic buttons in its standard message boxes.
 
-Choose a style from **Tray icon style / Вид значка в трее** under **Settings → Appearance**. The selection is saved automatically; every style indicates low charge in red, medium charge in amber, and unavailable readings with a question mark.
+Choose a style from **Tray icon style / Вид значка в трее** under **Settings → Appearance**. The selection is saved automatically. A question mark indicates an unavailable reading.
 
 ![Ten tray icon styles on dark and light backgrounds, at 32 and 16 pixels](tray-icon-styles.png)
+
+### Tray colors and full charge alerts
+
+In the 1.12 preview, choose **Settings → Appearance** and click **Low**, **Medium** or **High** to pick a color. Click **Reset** to restore red, amber and green. Each icon uses the device’s warning threshold. Medium covers the next 20 percentage points. For a 20% threshold the bands are 0–20%, 21–40% and 41–100%. Last-known readings keep their gray tile and dashed underline.
+
+![Three tray color buttons and reset](tray-colors.png)
+
+Under **Settings → Notifications**, enable **Notify when charge reaches 100%**. The app looks for a rise from below 100% within a single connection to a visible device. It tracks each reported component separately. A device already at 100% on startup or reconnect stays quiet. The notification follows the same sound and fullscreen preferences as low charge alerts.
+
+### Connection cards
 
 On first run, the app creates a Start menu shortcut for itself so Windows can display native notifications. Moving the portable executable is supported; the shortcut is refreshed on the next launch.
 

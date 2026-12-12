@@ -17,3 +17,9 @@ Availability of per-component reports depends on the device, firmware and transp
 - Leave CMF buds connected through three one-minute refreshes. Watch for a gray icon between successful polls and verify the source in the tooltip.
 - Disconnect and reconnect the preferred device while a second device has a lower charge. Confirm priority returns with the same identifier.
 - Use a disposable test profile with two devices. Export the last hour and compare the UTC rows to the chart. Cancel clearing once, then confirm and restart. Check that only the selected history was cleared.
+
+## Additional checks for 1.12
+
+- Choose three colors. Verify the preview, a single icon and two separate icons, then restart and try Reset. Check that a last-known reading looks gray.
+- With full charge notifications enabled, connect a device at 100%. Expect silence. On a later rise to 100%, expect one alert per completed component. Repeat with a fullscreen app in quiet mode.
+- On a BLE device with separate Battery Service instances and SIG left/right descriptors, compare each side against the companion app. Record the model, firmware and Windows build.

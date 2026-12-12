@@ -10,30 +10,43 @@ internal sealed class PollSchedule(Func<BluetoothBatteryDevice, string> key)
     private readonly Dictionary<string, long> _last = new(StringComparer.OrdinalIgnoreCase);
     private long? _lastScan;
 
-    private bool Due(BluetoothBatteryDevice device, AppSettings settings, long now)
+    private long? _nextScan;
+
+    public void Invalidate() => _nextScan = null;
+
+    private long DueAt(string id, AppSettings settings)
     {
-        var id = key(device);
         var interval = settings.Devices.TryGetValue(id, out var pref)
             ? pref.Interval(settings.RefreshIntervalSeconds) : settings.RefreshIntervalSeconds;
-        return !_last.TryGetValue(id, out var last) || now - last >= interval * 1000L;
+        return _last.TryGetValue(id, out var last) ? last + interval * 1000L : 0;
     }
 
-    public bool ShouldScan(IReadOnlyList<BluetoothBatteryDevice> devices, AppSettings settings, long now) =>
-        !_lastScan.HasValue || now - _lastScan >= settings.RefreshIntervalSeconds * 1000L ||
-        devices.Any(d => d.IsConnected == true && Due(d, settings, now));
+    public bool ShouldScan(IReadOnlyList<BluetoothBatteryDevice> devices, AppSettings settings, long now)
+    {
+        if (!_lastScan.HasValue) return true;
+        if (!_nextScan.HasValue)
+        {
+            var next = _lastScan.Value + settings.RefreshIntervalSeconds * 1000L;
+            foreach (var device in devices)
+                if (device.IsConnected == true) next = Math.Min(next, DueAt(key(device), settings));
+            _nextScan = next;
+        }
+        return now >= _nextScan.Value;
+    }
 
     public Dictionary<string, BluetoothBatteryDevice> Deferred(
         IEnumerable<BluetoothBatteryDevice> devices, AppSettings settings, long now)
     {
         var prior = new Dictionary<string, BluetoothBatteryDevice>(StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices)
-            if (device.IsConnected == true && !Due(device, settings, now)) prior[key(device)] = device;
+            if (device.IsConnected == true && now < DueAt(key(device), settings)) prior[key(device)] = device;
         return prior;
     }
 
     public void Complete(IEnumerable<BluetoothBatteryDevice> devices,
         IReadOnlyDictionary<string, BluetoothBatteryDevice>? deferred, long started)
     {
+        Invalidate();
         _lastScan = started;
         var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices.Where(d => d.IsConnected == true))

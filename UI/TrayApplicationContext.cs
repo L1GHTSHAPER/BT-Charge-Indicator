@@ -25,7 +25,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly FullChargeTracker _fullCharge = new();
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, GamingModeResult> _gamingModes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTimeOffset> _gamingModeCheckedAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _gamingModeCheckedAt = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Task> _gamingModeTasks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CancellationTokenSource> _gamingModeOperations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _gamingModeRequested = new(StringComparer.OrdinalIgnoreCase);
@@ -40,11 +40,14 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly BatteryHistory _history = new();
     private readonly ChargeLog _log = new();
     private long _nextViewRefresh;
+    private long _nextGamingCheck = long.MaxValue;
+    private int _trayInvalidated;
+    private DateTimeOffset _nextReadingChange = DateTimeOffset.MaxValue;
+    private DateTimeOffset _lastClock;
     private long _sessionBoundary;
     private long _handledBoundary;
-    private TrayReading _rendered;
-    private readonly List<(NotifyIcon Tray, Icon Image)> _extraIcons = [];
-    private TrayReading[] _extraStates = [];
+    private readonly TrayIconImage _primaryImage = new();
+    private readonly List<(NotifyIcon Tray, TrayIconImage Image)> _extraIcons = [];
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _reconnections =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -54,7 +57,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private string? _lastErrorMessage;
     private DateTime? _lastUpdated;
     private ReleaseInfo? _availableRelease;
-    private Icon? _currentIcon;
     private bool _isExiting;
     private readonly CancellationTokenSource _updateCancellation = new();
     private PendingUpdate? _pendingUpdate;
@@ -71,17 +73,13 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _settings = _settingsStore.Load();
         AppText.Apply(_settings.Language);
         DesktopNotificationService.Initialize();
-        _currentIcon = TrayIconRenderer.Create(
-            null,
-            _settings.IconStyle,
-            _settings.LowBatteryThreshold);
         _notifyIcon = new NotifyIcon
         {
-            Icon = _currentIcon,
             Text = AppText.Get("Loading"),
-            Visible = true,
             ContextMenuStrip = BuildContextMenu()
         };
+        _primaryImage.Apply(_notifyIcon, ReadingFor(null), _settings);
+        _notifyIcon.Visible = true;
         _trayMenu = new TrayMenuController(_notifyIcon.ContextMenuStrip!, BuildContextMenu, () => { });
         _notifyIcon.ContextMenuStrip!.Opening += (_, _) =>
             AppTheme.Resolve(_settings.PanelTheme).ApplyMenu(_notifyIcon.ContextMenuStrip);
@@ -119,7 +117,11 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _ = RefreshAsync(refreshGattBattery: true);
     }
 
-    private void RecordReconnect(string id) => _reconnections[id] = DateTimeOffset.UtcNow;
+    private void RecordReconnect(string id)
+    {
+        _reconnections[id] = DateTimeOffset.UtcNow;
+        Interlocked.Exchange(ref _trayInvalidated, 1);
+    }
 
     private void PowerChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs args)
     {
@@ -166,14 +168,16 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 _log.EndAll();
                 _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
-                UpdateTrayIcon();
+                Interlocked.Exchange(ref _trayInvalidated, 1);
             }
-            if (!_extraStates.SequenceEqual(ExtraStates()) || _rendered != ReadingFor(TrayDevice()))
+            var now = DateTimeOffset.UtcNow;
+            if (Interlocked.Exchange(ref _trayInvalidated, 0) != 0 || now >= _nextReadingChange || now < _lastClock)
             {
                 UpdateTrayIcon();
                 ReplaceContextMenu();
             }
-            RefreshGamingModesInBackground();
+            _lastClock = now;
+            if (Environment.TickCount64 >= _nextGamingCheck) PollGamingModes();
             // Readings can expire between scans, including while the panel is open.
             if (Environment.TickCount64 >= _nextViewRefresh)
             {
@@ -744,7 +748,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 if (_isExiting || !IsGamingDeviceConnected(key) ||
                     _gamingModeConnectionEpoch.GetValueOrDefault(key) != epoch) return;
                 _gamingModes[key] = result;
-                _gamingModeCheckedAt[key] = DateTimeOffset.UtcNow;
+                _gamingModeCheckedAt[key] = Environment.TickCount64;
                 UpdateGamingModeMenuItems(key);
                 if (notify && requestedMode.HasValue)
                 {
@@ -770,6 +774,9 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _gamingModeOperations.Remove(key);
                 _gamingModeTasks.Remove(key);
+                if (!_isExiting && IsGamingDeviceConnected(key))
+                    _nextGamingCheck = Math.Min(_nextGamingCheck,
+                        _gamingModeConnectionEpoch.GetValueOrDefault(key) != epoch ? 0 : Environment.TickCount64 + 30_000);
                 cancellation.Dispose();
                 UpdateGamingModeMenuItems(key);
                 completion.SetResult();
@@ -804,20 +811,28 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         foreach (var key in connected.Except(_gamingModeConnected))
             _gamingModeConnectionEpoch[key] = _gamingModeConnectionEpoch.GetValueOrDefault(key) + 1;
         _gamingModeConnected = connected;
-        if (_availability != BluetoothAvailability.Available) return;
+        PollGamingModes();
+    }
+
+    private void PollGamingModes()
+    {
+        _nextGamingCheck = long.MaxValue;
+        if (_availability != BluetoothAvailability.Available || _isExiting) return;
 
         foreach (var device in GetVisibleDevices().Where(device => device.IsConnected is true &&
                      BluetoothBatteryService.CanControlLowLatency(device)))
         {
             var key = GetDeviceKey(device);
             if (_gamingModeTasks.ContainsKey(key) || _gamingModeRequested.ContainsKey(key)) continue;
+            var now = Environment.TickCount64;
             if (GetDevicePreferences(device).EnableGamingModeOnConnect && _gamingModeRestoreAttempted.Add(key))
                 _ = RequestGamingModeAsync(device, true, notify: false);
             else if (!_gamingModeCheckedAt.TryGetValue(key, out var checkedAt) ||
-                     DateTimeOffset.UtcNow - checkedAt >= TimeSpan.FromSeconds(30))
+                     now - checkedAt >= 30_000)
                 _ = RunGamingModeAsync(device);
+            else
+                _nextGamingCheck = Math.Min(_nextGamingCheck, checkedAt + 30_000);
         }
-        UpdateGamingModeMenuItems();
     }
 
     private sealed record GamingModeMenuBinding(string Key, Action Update);
@@ -860,15 +875,12 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private void UpdateTrayIcon()
     {
-        _rendered = ReadingFor(TrayDevice());
-        var previousIcon = _currentIcon;
-        _currentIcon = TrayIconRenderer.Create(_rendered.Device?.BatteryPercent, _settings.IconStyle,
-            _rendered.Threshold, lastKnown: !_rendered.Current, palette: _settings.Palette);
-        _notifyIcon.Icon = _currentIcon;
-        previousIcon?.Dispose();
-
-        SetTrayText(BuildToolTip());
-        RefreshExtraIcons();
+        _nextReadingChange = _history.NextTransition(DateTimeOffset.UtcNow);
+        var separate = _settings.SeparateTrayIcons ? SeparateDevices().ToArray() : null;
+        var device = separate is null ? TrayDevice() : separate.FirstOrDefault();
+        _primaryImage.Apply(_notifyIcon, ReadingFor(device), _settings);
+        SetTrayText(BuildToolTip(device));
+        RefreshExtraIcons(separate ?? []);
     }
 
     private IEnumerable<BluetoothBatteryDevice> SeparateDevices()
@@ -892,9 +904,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         device is not null && IsCurrent(device), device is null ? null : GetDevicePreferences(device),
         _settings.LowBatteryThreshold);
 
-    private TrayReading[] ExtraStates() =>
-        SeparateDevices().Skip(1).Select(d => ReadingFor(d)).ToArray();
-
     private void RemoveLastExtra()
     {
         var extra = _extraIcons[^1];
@@ -905,36 +914,26 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _extraIcons.RemoveAt(_extraIcons.Count - 1);
     }
 
-    private void RefreshExtraIcons()
+    private void RefreshExtraIcons(BluetoothBatteryDevice[] devices)
     {
-        _extraStates = ExtraStates();
-        while (_extraIcons.Count > _extraStates.Length) RemoveLastExtra();
-        for (var i = 0; i < _extraStates.Length; i++)
+        while (_extraIcons.Count > Math.Max(0, devices.Length - 1)) RemoveLastExtra();
+        for (int i = 1; i < devices.Length; i++)
         {
-            var (selected, current, threshold) = _extraStates[i];
-            var device = selected!;
-            var image = TrayIconRenderer.Create(device.BatteryPercent, _settings.IconStyle,
-                threshold, lastKnown: !current, palette: _settings.Palette);
-            if (i == _extraIcons.Count)
+            if (i > _extraIcons.Count)
             {
-                var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip, Icon = image };
+                var tray = new NotifyIcon { ContextMenuStrip = _notifyIcon.ContextMenuStrip };
                 BindTrayClicks(tray);
-                _extraIcons.Add((tray, image));
+                _extraIcons.Add((tray, new TrayIconImage()));
             }
-            else
-            {
-                var previous = _extraIcons[i];
-                previous.Tray.Icon = image;
-                previous.Image.Dispose();
-                _extraIcons[i] = (previous.Tray, image);
-            }
-            var tip = DeviceToolTip(device);
-            _extraIcons[i].Tray.Text = tip.Length <= 63 ? tip : tip[..60] + "…";
-            _extraIcons[i].Tray.Visible = true;
+            var slot = _extraIcons[i - 1];
+            slot.Image.Apply(slot.Tray, ReadingFor(devices[i]), _settings);
+            var tip = DeviceToolTip(devices[i]);
+            slot.Tray.Text = tip.Length <= 63 ? tip : tip[..60] + "…";
+            slot.Tray.Visible = true;
         }
     }
 
-    private string BuildToolTip()
+    private string BuildToolTip(BluetoothBatteryDevice? current)
     {
         if (_availability == BluetoothAvailability.TurnedOff)
         {
@@ -942,7 +941,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         }
 
         if (_availability != BluetoothAvailability.Available) return GetEmptyStateText();
-        var current = TrayDevice();
         if (current is not null) return DeviceToolTip(current);
         if (_settings.SeparateTrayIcons) return AppText.Get("NoSelectedOnline");
         if (_settings.SelectedTrayDevice is { } key)
@@ -971,7 +969,6 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private BluetoothBatteryDevice? TrayDevice()
     {
-        if (_settings.SeparateTrayIcons) return SeparateDevices().FirstOrDefault();
         if (_availability != BluetoothAvailability.Available) return null;
         var eligible = _devices.Where(d => GetDevicePreferences(d).IncludeInTrayIcon).ToArray();
         bool Preferred(BluetoothBatteryDevice d) => _settings.IsPreferred(GetDeviceKey(d));
@@ -1070,6 +1067,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
 
     private void SaveDeviceSettings(bool updateIcon = true)
     {
+        _nextGamingCheck = 0;
         SaveSettings();
         if (updateIcon)
         {
@@ -1264,7 +1262,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         _flyout?.Dispose();
         _preferences?.Dispose();
         _appLogo.Dispose();
-        _currentIcon?.Dispose();
+        _primaryImage.Dispose();
         _refreshTimer.Dispose();
         _deviceChangeTimer.Dispose();
         if (_refreshLock.CurrentCount > 0)

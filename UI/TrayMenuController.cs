@@ -16,6 +16,7 @@ internal sealed class TrayMenuController : IDisposable
         _menu = menu;
         _buildMenu = buildMenu;
         _afterRebuild = afterRebuild;
+        _menu.Opening += Menu_Opening;
         _menu.Closed += Menu_Closed;
         _timer.Tick += Timer_Tick;
     }
@@ -24,7 +25,13 @@ internal sealed class TrayMenuController : IDisposable
     {
         if (_disposed || _menu.IsDisposed) return;
         _pending = true;
-        if (!_menu.Visible) _timer.Start();
+    }
+
+    private void Menu_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        // A hidden tray menu may receive hundreds of scans between two clicks.
+        // Materialize the latest data once, before the menu becomes visible.
+        if (!_timer.Enabled) RebuildIfPending();
     }
 
     private void Menu_Closed(object? sender, ToolStripDropDownClosedEventArgs e)
@@ -36,6 +43,11 @@ internal sealed class TrayMenuController : IDisposable
     private void Timer_Tick(object? sender, EventArgs e)
     {
         _timer.Stop();
+        RebuildIfPending();
+    }
+
+    private void RebuildIfPending()
+    {
         if (_disposed || _menu.IsDisposed || !_pending || _menu.Visible) return;
         _pending = false;
         using var replacement = _buildMenu();
@@ -66,6 +78,7 @@ internal sealed class TrayMenuController : IDisposable
         _pending = false;
         _timer.Stop();
         _timer.Tick -= Timer_Tick;
+        _menu.Opening -= Menu_Opening;
         _menu.Closed -= Menu_Closed;
         _timer.Dispose();
         _menu.Dispose();

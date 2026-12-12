@@ -169,6 +169,7 @@ internal sealed partial class TrayApplicationContext
             Array.IndexOf(intervals, _settings.RefreshIntervalSeconds), index =>
             {
                 _settings.RefreshIntervalSeconds = intervals[index];
+                _schedule.Invalidate();
                 SaveSettings();
             });
         var hotkeys = Option(page, "Hotkeys", _settings.HotkeysEnabled, enabled =>
@@ -284,7 +285,11 @@ internal sealed partial class TrayApplicationContext
         int?[] intervals = [null, 30, 60, 300];
         var interval = Choice(page, "RefreshInterval", [AppText.Get("InheritInterval"), AppText.Get("Seconds30"),
             AppText.Get("Minute1"), AppText.Get("Minutes5")], 0, index =>
-                Edit(p => p.RefreshIntervalSeconds = intervals[index]));
+                Edit(p =>
+                {
+                    p.RefreshIntervalSeconds = intervals[index];
+                    _schedule.Invalidate();
+                }));
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
         var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>

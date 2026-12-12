@@ -44,6 +44,13 @@ internal static class BatteryHistoryTests
         {
             var sample = Sample("ttl", 12, source);
             history.Observe("ttl", sample, t);
+            var window = new BatteryHistory();
+            window.Observe("ttl", sample, t);
+            var end = t.AddSeconds(ttl);
+            Check(window.NextTransition(t) == end.AddTicks(1) && window.NextTransition(end) == end.AddTicks(1)
+                && window.NextTransition(end.AddTicks(1)) == DateTimeOffset.MaxValue, "Next expiry " + source);
+            window.EndSessions();
+            Check(window.NextTransition(t) == DateTimeOffset.MaxValue, "Ended sessions never trigger a redraw");
             Check(history.IsCurrent("ttl", t.AddSeconds(ttl)), "Freshness inclusive boundary " + source);
             var replay = history.Observe("ttl", sample, t.AddSeconds(ttl + 1));
             Check(replay.MeasuredAt == t && !history.IsCurrent("ttl", t.AddSeconds(ttl + 1)), "Cache TTL " + source);

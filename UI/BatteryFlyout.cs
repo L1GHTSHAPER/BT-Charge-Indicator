@@ -414,7 +414,7 @@ internal sealed class BatteryFlyout : Form
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             int w = (int)Math.Round(Width/scale), h = (int)Math.Round(Height/scale);
             _draw(g,w,h);
-            if (_hover && Enabled) Fill(g,Color.FromArgb(25,100,135,241),0,0,w,h,9);
+            if (_hover && Enabled) Fill(g,Color.FromArgb(25, ((BatteryFlyout)FindForm()!).Accent),0,0,w,h,9);
             if (Focused && ShowFocusCues) g.DrawRectangle(Pens.MediumPurple,1,1,w-3,h-3);
         }
     }

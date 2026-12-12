@@ -498,4 +498,18 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ExamplesGroup" xml:space="preserve"><value>Preview notifications</value></data>
   <data name="HistoryRange" xml:space="preserve"><value>Device and time range</value></data>
   <data name="IconGroup" xml:space="preserve"><value>Tray icon</value></data>
+  <data name="LanguageChinese" xml:space="preserve"><value>简体中文</value></data>
+  <data name="ForestTheme" xml:space="preserve"><value>Forest</value></data>
+  <data name="PlumTheme" xml:space="preserve"><value>Plum</value></data>
+  <data name="DawnTheme" xml:space="preserve"><value>Dawn</value></data>
+  <data name="Widget" xml:space="preserve"><value>Desktop widget</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>Show desktop widget</value></data>
+  <data name="WidgetSubtitle" xml:space="preserve"><value>Keep battery levels in view. Drag the header to move the widget.</value></data>
+  <data name="WidgetPin" xml:space="preserve"><value>Always on top</value></data>
+  <data name="WidgetReset" xml:space="preserve"><value>Reset position</value></data>
+  <data name="WidgetCompact" xml:space="preserve"><value>Compact view</value></data>
+  <data name="WidgetDrag" xml:space="preserve"><value>Drag to move</value></data>
+  <data name="WidgetLocation" xml:space="preserve"><value>Display and position</value></data>
+  <data name="WidgetTip" xml:space="preserve"><value>Click a device to open its settings.</value></data>
+  <data name="HideWidget" xml:space="preserve"><value>Hide widget</value></data>
 </root>

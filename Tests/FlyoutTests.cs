@@ -183,6 +183,13 @@ internal static class FlyoutTests
         history.Controls.Add(chart);
         window.Finish(0);
         window.Show();
+        Check(picker.Controls.Count == 6 && picker.Controls[5].Bottom <= picker.ClientSize.Height,
+            "Both theme rows fit");
+        foreach (var variant in new[] { PanelTheme.Forest, PanelTheme.Plum, PanelTheme.Dawn })
+        {
+            ((Button)picker.Controls[(int)variant]).PerformClick();
+            Check(selectedTheme == variant && AppTheme.Resolve(variant).Variant == variant, "Custom theme selected");
+        }
         ((Button)picker.Controls[1]).PerformClick();
         Check(selectedTheme == PanelTheme.Light && picker.Controls.OfType<SurfaceButton>().Count(b => b.Selected) == 1 &&
             picker.Controls[1].AccessibilityObject.State.HasFlag(AccessibleStates.Checked),

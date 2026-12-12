@@ -498,4 +498,18 @@ Windows: {1}
   <data name="ExamplesGroup" xml:space="preserve"><value>Предпросмотр уведомлений</value></data>
   <data name="HistoryRange" xml:space="preserve"><value>Устройство и период</value></data>
   <data name="IconGroup" xml:space="preserve"><value>Значок в трее</value></data>
+  <data name="LanguageChinese" xml:space="preserve"><value>简体中文</value></data>
+  <data name="ForestTheme" xml:space="preserve"><value>Лес</value></data>
+  <data name="PlumTheme" xml:space="preserve"><value>Слива</value></data>
+  <data name="DawnTheme" xml:space="preserve"><value>Рассвет</value></data>
+  <data name="Widget" xml:space="preserve"><value>Виджет</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>Виджет на рабочем столе</value></data>
+  <data name="WidgetSubtitle" xml:space="preserve"><value>Перетащите виджет за заголовок в удобное место.</value></data>
+  <data name="WidgetPin" xml:space="preserve"><value>Поверх всех окон</value></data>
+  <data name="WidgetReset" xml:space="preserve"><value>Вернуть в угол экрана</value></data>
+  <data name="WidgetCompact" xml:space="preserve"><value>Компактный вид</value></data>
+  <data name="WidgetDrag" xml:space="preserve"><value>Перетащите за заголовок</value></data>
+  <data name="WidgetLocation" xml:space="preserve"><value>Вид и положение</value></data>
+  <data name="WidgetTip" xml:space="preserve"><value>Нажмите на устройство, чтобы открыть его настройки.</value></data>
+  <data name="HideWidget" xml:space="preserve"><value>Скрыть виджет</value></data>
 </root>

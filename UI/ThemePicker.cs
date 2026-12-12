@@ -7,8 +7,8 @@ internal sealed class ThemePicker : FlowLayoutPanel
 {
     public ThemePicker(PanelTheme selected, Action<PanelTheme> change)
     {
-        Size = new Size(SettingsWindow.RowWidth + 6, 110);
-        WrapContents = false;
+        Size = new Size(SettingsWindow.RowWidth + 8, 220);
+        WrapContents = true;
         Margin = Padding.Empty;
         AccessibleName = AppText.Get("PanelTheme");
         foreach (var theme in Enum.GetValues<PanelTheme>())
@@ -56,10 +56,10 @@ internal sealed class ThemePicker : FlowLayoutPanel
             Surface.Fill(g, Colors.Surface, ClientRectangle, S(12));
             void Example(bool dark)
             {
-                var palette = new AppTheme(dark);
+                var palette = _theme == PanelTheme.System ? new AppTheme(dark) : AppTheme.Resolve(_theme);
                 void Rect(int x, int y, int w, int h, int radius, Color color) =>
                     Surface.Fill(g, color, new Rectangle(S(x),S(y),S(w),S(h)),S(radius));
-                Rect(10, 9, 158, 57, 7, dark ? palette.Background : Color.FromArgb(224,231,244));
+                Rect(10, 9, 158, 57, 7, palette.Dark ? palette.Background : palette.Variant == PanelTheme.Dawn ? palette.Selected : Color.FromArgb(224,231,244));
                 Rect(32, 17, 114, 41, 5, palette.Surface);
                 Rect(38, 23, 12, 12, 4, palette.Primary);
                 Rect(56, 25, 46, 4, 2, palette.Text);

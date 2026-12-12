@@ -162,7 +162,7 @@ internal sealed partial class TrayApplicationContext
     {
         var page = tabs.AddPage("General", "\uE713");
         SettingsWindow.Section(page, "PreferencesGroup");
-        Choice(page, "Language", [AppText.Get("LanguageAuto"), AppText.Get("LanguageRussian"), AppText.Get("LanguageEnglish")],
+        Choice(page, "Language", [AppText.Get("LanguageAuto"), AppText.Get("LanguageRussian"), AppText.Get("LanguageEnglish"), AppText.Get("LanguageChinese")],
             (int)_settings.Language, index =>
             {
                 _settings.Language = (AppLanguage)index;

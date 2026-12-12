@@ -527,4 +527,22 @@ This option appears only if your Bluetooth adapter, its driver, and your headset
   <data name="ChargingOnly" xml:space="preserve"><value>Charge only</value></data>
   <data name="NoTrend" xml:space="preserve"><value>No matching changes</value></data>
   <data name="StatisticsHint" xml:space="preserve"><value>Last run counts observed use between charges within this period.</value></data>
+  <data name="SmartAlerts" xml:space="preserve"><value>Smart alerts</value></data>
+  <data name="RuntimeWarning" xml:space="preserve"><value>Warn at 30 minutes of estimated runtime</value></data>
+  <data name="BalanceWarning" xml:space="preserve"><value>Warn when earbud levels differ by 15 points</value></data>
+  <data name="SmartTitle" xml:space="preserve"><value>Battery alert</value></data>
+  <data name="RuntimeMessage" xml:space="preserve"><value>About {0} min left</value></data>
+  <data name="BalanceMessage" xml:space="preserve"><value>Left {0}% · Right {1}%</value></data>
+  <data name="QuietHours" xml:space="preserve"><value>Do not disturb</value></data>
+  <data name="ScheduleOn" xml:space="preserve"><value>Pause alerts on a schedule</value></data>
+  <data name="QuietFrom" xml:space="preserve"><value>From</value></data>
+  <data name="QuietTo" xml:space="preserve"><value>Until</value></data>
+  <data name="ScheduleNote" xml:space="preserve"><value>Local time. Equal hours mute alerts all day.</value></data>
+  <data name="DeviceTone" xml:space="preserve"><value>Battery alert sound</value></data>
+  <data name="ToneDefault" xml:space="preserve"><value>Windows default</value></data>
+  <data name="ToneSilent" xml:space="preserve"><value>Silent</value></data>
+  <data name="ToneMessage" xml:space="preserve"><value>Message</value></data>
+  <data name="ToneMail" xml:space="preserve"><value>Mail</value></data>
+  <data name="ToneReminder" xml:space="preserve"><value>Reminder</value></data>
+  <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
 </root>

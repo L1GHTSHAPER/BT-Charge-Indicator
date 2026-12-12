@@ -17,6 +17,16 @@ internal sealed class AppSettings
 
     public bool LowBatteryNotifications { get; set; } = true;
 
+    public bool RuntimeWarning { get; set; }
+    public bool BalanceWarning { get; set; }
+    public bool QuietHours { get; set; }
+    public int QuietFrom { get; set; } = 22;
+    public int QuietTo { get; set; } = 8;
+
+    public bool IsQuietAt(DateTime local) => QuietHours &&
+        (QuietFrom < QuietTo ? local.Hour >= QuietFrom && local.Hour < QuietTo
+            : local.Hour >= QuietFrom || local.Hour < QuietTo);
+
     public bool FullChargeNotifications { get; set; }
 
     public bool ConnectionNotifications { get; set; } = true;
@@ -54,6 +64,8 @@ internal sealed class AppSettings
         TrayDeviceKeys = (TrayDeviceKeys ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.Auto;
+        QuietFrom = Math.Clamp(QuietFrom, 0, 23);
+        QuietTo = Math.Clamp(QuietTo, 0, 23);
         Palette = Palette?.Normalize() ?? TrayPalette.Default;
         PanelTheme = Enum.IsDefined(PanelTheme) ? PanelTheme : PanelTheme.System;
         RefreshIntervalSeconds = RefreshIntervalSeconds is 30 or 60 or 300
@@ -82,8 +94,14 @@ internal enum AppLanguage
     Chinese = 3
 }
 
+internal enum AlertTone { Default, Silent, Message, Mail, Reminder, Sms }
+
 internal sealed class DevicePreferences
 {
+    public AlertTone Tone { get; set; }
+    public AlertTone EffectiveTone(bool soundEnabled) =>
+        soundEnabled ? Enum.IsDefined(Tone) ? Tone : AlertTone.Default : AlertTone.Silent;
+
     public int? RefreshIntervalSeconds { get; set; }
 
     public int Interval(int global) => RefreshIntervalSeconds is 30 or 60 or 300

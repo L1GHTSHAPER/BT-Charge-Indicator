@@ -22,6 +22,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private readonly System.Windows.Forms.Timer _deviceChangeTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly SmartAlerts _smart = new();
     private readonly FullChargeTracker _fullCharge = new();
     private readonly HashSet<string> _lowBatteryNotifications = new(StringComparer.OrdinalIgnoreCase);
     private BatteryFlyout? _flyout;
@@ -159,6 +160,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 _history.EndSessions();
                 _gamingSessions.Clear();
                 _fullCharge.Clear();
+                _smart.Clear();
                 _log.EndAll();
                 _bluetoothService.ResetGattSession();
                 _handledBoundary = boundary;
@@ -247,6 +249,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _history.EndSessions();
                 _fullCharge.Clear();
+                _smart.Clear();
                 _log.EndAll();
             }
             _handledBoundary = boundary;
@@ -254,6 +257,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             {
                 _history.ForgetMissing(result.Devices.Select(GetDeviceKey));
                 _fullCharge.Retain(result.Devices.Select(GetDeviceKey));
+                _smart.Retain(result.Devices.Select(GetDeviceKey));
                 foreach (var missing in _log.Keys.Except(result.Devices.Select(GetDeviceKey), StringComparer.OrdinalIgnoreCase))
                     _log.EndSession(missing);
                 var saveReadings = false;
@@ -265,6 +269,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                         _history.EndSession(key, connectedAt);
                         _gamingSessions.End(key);
                         _fullCharge.Forget(key);
+                        _smart.Forget(key);
                         _log.EndSession(key);
                     }
                     else if (d.IsConnected == true && deferred is not null && deferred.TryGetValue(key, out var previous))
@@ -331,7 +336,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private bool QuietMode => _settings.QuietFullscreen && DesktopNotificationService.IsFullscreenOrPresenting();
+    private bool QuietMode => _settings.IsQuietAt(DateTime.Now) || _settings.QuietFullscreen && DesktopNotificationService.IsFullscreenOrPresenting();
 
     private void ShowConnectionNotifications()
     {

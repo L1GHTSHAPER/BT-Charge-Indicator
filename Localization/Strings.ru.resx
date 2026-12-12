@@ -527,4 +527,22 @@ Windows: {1}
   <data name="ChargingOnly" xml:space="preserve"><value>Только зарядка</value></data>
   <data name="NoTrend" xml:space="preserve"><value>Нет изменений для этого режима</value></data>
   <data name="StatisticsHint" xml:space="preserve"><value>Цикл — время работы между зарядками за выбранный период.</value></data>
+  <data name="SmartAlerts" xml:space="preserve"><value>Умные уведомления</value></data>
+  <data name="RuntimeWarning" xml:space="preserve"><value>Оповещать за 30 минут до разряда</value></data>
+  <data name="BalanceWarning" xml:space="preserve"><value>Разница заряда наушников от 15 п. п.</value></data>
+  <data name="SmartTitle" xml:space="preserve"><value>Заряд устройства</value></data>
+  <data name="RuntimeMessage" xml:space="preserve"><value>До разряда ≈ {0} мин</value></data>
+  <data name="BalanceMessage" xml:space="preserve"><value>Левый {0}% · Правый {1}%</value></data>
+  <data name="QuietHours" xml:space="preserve"><value>Не беспокоить</value></data>
+  <data name="ScheduleOn" xml:space="preserve"><value>Пауза уведомлений по расписанию</value></data>
+  <data name="QuietFrom" xml:space="preserve"><value>Начало</value></data>
+  <data name="QuietTo" xml:space="preserve"><value>Окончание</value></data>
+  <data name="ScheduleNote" xml:space="preserve"><value>Местное время. Одинаковые часы означают паузу на весь день.</value></data>
+  <data name="DeviceTone" xml:space="preserve"><value>Звук оповещений</value></data>
+  <data name="ToneDefault" xml:space="preserve"><value>Стандартный Windows</value></data>
+  <data name="ToneSilent" xml:space="preserve"><value>Без звука</value></data>
+  <data name="ToneMessage" xml:space="preserve"><value>Сообщение</value></data>
+  <data name="ToneMail" xml:space="preserve"><value>Почта</value></data>
+  <data name="ToneReminder" xml:space="preserve"><value>Напоминание</value></data>
+  <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
 </root>

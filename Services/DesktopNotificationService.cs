@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Security;
 using BTChargeIndicator.Localization;
+using BTChargeIndicator.Settings;
 using Microsoft.Win32;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
@@ -43,14 +44,14 @@ internal static class DesktopNotificationService
         string message,
         string actionLabel,
         string actionUri,
-        bool allowSnooze = false, bool silent = false)
+        bool allowSnooze = false, bool silent = false, AlertTone tone = AlertTone.Default)
     {
         try
         {
             EnsureRegistered();
 
             var document = new XmlDocument();
-            document.LoadXml(BuildToastXml(title, message, actionLabel, actionUri, allowSnooze, silent));
+            document.LoadXml(BuildToastXml(title, message, actionLabel, actionUri, allowSnooze, silent, tone));
 
             ToastNotificationManager
                 .CreateToastNotifier(AppUserModelId)
@@ -65,8 +66,18 @@ internal static class DesktopNotificationService
     }
 
     internal static string BuildToastXml(
-        string title, string message, string actionLabel, string actionUri, bool allowSnooze = false, bool silent = false)
+        string title, string message, string actionLabel, string actionUri, bool allowSnooze = false, bool silent = false, AlertTone tone = AlertTone.Default)
     {
+        var sound = tone switch
+        {
+            AlertTone.Message => "IM",
+            AlertTone.Mail => "Mail",
+            AlertTone.Reminder => "Reminder",
+            AlertTone.Sms => "SMS",
+            _ => null
+        };
+        var audio = silent || tone == AlertTone.Silent ? "<audio silent=\"true\"/>" :
+            sound is null ? "" : $"<audio src=\"ms-winsoundevent:Notification.{sound}\"/>";
         var escapedActionLabel = Escape(actionLabel);
         var escapedActionUri = Escape(actionUri);
         var dismiss = Escape(AppText.Get("Dismiss"));
@@ -97,7 +108,7 @@ internal static class DesktopNotificationService
                      <text>{Escape(message)}</text>
                    </binding>
                  </visual>
-                 {(silent ? "<audio silent=\"true\"/>" : "")}
+                 {audio}
                  {actions}
                </toast>
                """;

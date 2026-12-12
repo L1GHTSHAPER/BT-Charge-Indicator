@@ -323,6 +323,9 @@ internal sealed partial class TrayApplicationContext
                     p.RefreshIntervalSeconds = intervals[index];
                     _schedule.Invalidate();
                 }));
+        var tones = Enum.GetValues<AlertTone>();
+        var tone = Choice(page, "DeviceTone", tones.Select(t => AppText.Get("Tone" + t)).ToArray(), 0,
+            index => Edit(p => p.Tone = tones[index]));
         var visible = Option(page, "ShowInList", false, value => Edit(p => p.IsHidden = !value));
         var tray = Option(page, "IncludeInTrayIcon", false, value => Edit(p => p.IncludeInTrayIcon = value));
         var notify = Option(page, "DeviceLowBatteryNotifications", false, value =>
@@ -353,7 +356,8 @@ internal sealed partial class TrayApplicationContext
             var pref = selection is null ? null : GetDevicePreferences(selection);
             reading.Text = selection is null ? AppText.Get("NoPairedDevices") : DeviceReadingLine(selection);
             interval.SelectedIndex = Math.Max(0, Array.IndexOf(intervals, pref?.RefreshIntervalSeconds));
-            interval.Enabled = visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
+            tone.SelectedIndex = (int)(pref?.EffectiveTone(true) ?? AlertTone.Default);
+            tone.Enabled = interval.Enabled = visible.Enabled = tray.Enabled = notify.Enabled = actions.Enabled = pref is not null;
             visible.Checked = pref?.IsHidden == false;
             tray.Checked = pref?.IncludeInTrayIcon == true;
             notify.Checked = pref?.LowBatteryNotifications == true;
@@ -402,7 +406,7 @@ internal sealed partial class TrayApplicationContext
         page.VisibleChanged += (_, _) => { if (page.Visible) Reload(); };
         void UpdateDevices()
         {
-            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown && !interval.DroppedDown) Reload();
+            if (page.Visible && !selected.DroppedDown && !pinned.DroppedDown && !interval.DroppedDown && !tone.DroppedDown) Reload();
         }
         _devicesChanged += UpdateDevices;
         page.Disposed += (_, _) => _devicesChanged -= UpdateDevices;
@@ -439,6 +443,41 @@ internal sealed partial class TrayApplicationContext
             }
             SaveSettings();
         });
+        SettingsWindow.Section(page, "SmartAlerts");
+        Option(page, "RuntimeWarning", _settings.RuntimeWarning, value =>
+        {
+            _settings.RuntimeWarning = value;
+            SaveSettings();
+        });
+        Option(page, "BalanceWarning", _settings.BalanceWarning, value =>
+        {
+            _settings.BalanceWarning = value;
+            SaveSettings();
+        });
+        SettingsWindow.Section(page, "QuietHours");
+        var hours = Enumerable.Range(0, 24).Select(h => $"{h:00}:00").ToArray();
+        var schedule = Option(page, "ScheduleOn", _settings.QuietHours, value =>
+        {
+            _settings.QuietHours = value;
+            if (QuietMode) _connectionNotifications.Clear();
+            SaveSettings();
+        });
+        var from = Choice(page, "QuietFrom", hours, _settings.QuietFrom, h =>
+        {
+            _settings.QuietFrom = h;
+            if (QuietMode) _connectionNotifications.Clear();
+            SaveSettings();
+        });
+        var until = Choice(page, "QuietTo", hours, _settings.QuietTo, h =>
+        {
+            _settings.QuietTo = h;
+            if (QuietMode) _connectionNotifications.Clear();
+            SaveSettings();
+        });
+        schedule.Click += (_, _) => from.Enabled = until.Enabled = schedule.Checked;
+        from.Enabled = until.Enabled = schedule.Checked;
+        page.Controls.Add(new Label { Text = AppText.Get("ScheduleNote"), AutoSize = true,
+            MaximumSize = new Size(SettingsWindow.RowWidth, 0), Margin = new Padding(5,4,0,0) });
         SettingsWindow.Section(page, "BehaviorGroup");
         Option(page, "BatterySound", _settings.BatterySound, enabled =>
         {

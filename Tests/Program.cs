@@ -26,6 +26,7 @@ BatteryHistoryTests.Run();
 ChargeLogTests.Run();
 StatisticsTests.Run();
 FullChargeTests.Run();
+SmartAlertTests.Run();
 PollScheduleTests.Run();
 await UpdateTests.RunAsync();
 await LocalizationTests.RunAsync();

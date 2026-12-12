@@ -297,4 +297,22 @@ Windows：{1}
   <data name="ChargingOnly" xml:space="preserve"><value>仅充电</value></data>
   <data name="NoTrend" xml:space="preserve"><value>此模式下暂无变化</value></data>
   <data name="StatisticsHint" xml:space="preserve"><value>最近使用仅统计所选时段内两次充电之间的实际使用时间。</value></data>
+  <data name="SmartAlerts" xml:space="preserve"><value>智能提醒</value></data>
+  <data name="RuntimeWarning" xml:space="preserve"><value>预计剩余 30 分钟时提醒</value></data>
+  <data name="BalanceWarning" xml:space="preserve"><value>左右耳电量相差 15 个百分点时提醒</value></data>
+  <data name="SmartTitle" xml:space="preserve"><value>设备电量提醒</value></data>
+  <data name="RuntimeMessage" xml:space="preserve"><value>预计剩余 {0} 分钟</value></data>
+  <data name="BalanceMessage" xml:space="preserve"><value>左耳 {0}% · 右耳 {1}%</value></data>
+  <data name="QuietHours" xml:space="preserve"><value>免打扰</value></data>
+  <data name="ScheduleOn" xml:space="preserve"><value>定时暂停通知</value></data>
+  <data name="QuietFrom" xml:space="preserve"><value>开始</value></data>
+  <data name="QuietTo" xml:space="preserve"><value>结束</value></data>
+  <data name="ScheduleNote" xml:space="preserve"><value>使用本地时间。开始和结束时间相同表示全天免打扰。</value></data>
+  <data name="DeviceTone" xml:space="preserve"><value>电量提醒声音</value></data>
+  <data name="ToneDefault" xml:space="preserve"><value>Windows 默认</value></data>
+  <data name="ToneSilent" xml:space="preserve"><value>静音</value></data>
+  <data name="ToneMessage" xml:space="preserve"><value>消息</value></data>
+  <data name="ToneMail" xml:space="preserve"><value>邮件</value></data>
+  <data name="ToneReminder" xml:space="preserve"><value>提醒</value></data>
+  <data name="ToneSms" xml:space="preserve"><value>短信</value></data>
 </root>

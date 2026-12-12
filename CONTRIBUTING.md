@@ -35,3 +35,14 @@ dotnet run --project Tests/BTChargeIndicator.ProtocolTests.csproj -c Release
 The test runner exercises WinRT queries and native menus as well as isolated protocol parsers, settings, history and localization. Run in an interactive Windows session. Hardware checks are separate. Record the [manual scenarios](docs/HARDWARE.md) you verified and which devices you used.
 
 For UI changes check English and Russian labels and both themes. Keep device identifiers and real measurement files out of commits and screenshots.
+
+## Prepare a release
+
+Update Version and FileVersion in BTChargeIndicator.csproj and add a matching CHANGELOG.md entry. Run the tests, then run the packaging check locally.
+
+```powershell
+.\build.ps1
+.\tools\prepare-release.ps1
+```
+
+The Windows workflow builds the executable, checks its file version and prepares the changelog excerpt and SHA-256 file. Pushing a matching version tag such as `v1.11.0` creates a GitHub release draft. Review the attached executable, checksum and release notes before publishing.

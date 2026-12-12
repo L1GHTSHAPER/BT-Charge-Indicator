@@ -2,6 +2,14 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## 1.11.0 - Unreleased
+
+- Export the visible history to CSV without device identifiers or clear one device's entire timeline.
+- Refresh Nothing/CMF charge on every scheduled poll and allow a one-minute scan to complete before readings expire.
+- Restore preferred tray priority when the same device returns and show the reading source in the tooltip.
+- Warn when settings cannot be saved and log storage errors.
+- Add a Russian guide, device compatibility table and structured issue forms.
+
 ## 1.10.0 - 2026-12-12
 
 - Added a light and dark device panel with component readings, gaming mode, refresh and collapsible disconnected devices.

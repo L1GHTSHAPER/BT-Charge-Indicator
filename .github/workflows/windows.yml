@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
@@ -16,8 +17,38 @@ jobs:
       - run: dotnet build BTChargeIndicator.csproj -c Release
       - run: dotnet run --project Tests/BTChargeIndicator.ProtocolTests.csproj -c Release
       - run: ./build.ps1
+      - name: Verify executable and prepare release files
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./tools/prepare-release.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            ./tools/prepare-release.ps1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: BTChargeIndicator-win-x64
-          path: dist/BTChargeIndicator.exe
+          path: |
+            dist/BTChargeIndicator.exe
+            dist/SHA256SUMS.txt
+            dist/release-notes.md
           if-no-files-found: error
+
+  draft:
+    needs: release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BTChargeIndicator-win-x64
+      - name: Verify checksum and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" BTChargeIndicator.exe SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "BT Charge Indicator ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

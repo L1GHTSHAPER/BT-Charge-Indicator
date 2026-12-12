@@ -29,6 +29,13 @@ internal sealed class NothingBatteryService
     private static readonly Guid SerialPortUuid = RfcommServiceId.SerialPort.Uuid;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(45);
 
+    private readonly Func<ulong, TimeSpan, CancellationToken, Task<TwsBatteryReading?>> _read;
+
+    internal NothingBatteryService(Func<ulong, TimeSpan, CancellationToken, Task<TwsBatteryReading?>>? read = null)
+    {
+        _read = read ?? ReadFromDeviceAsync;
+    }
+
     private readonly object _syncRoot = new();
     private readonly Dictionary<ulong, CachedReading> _cache = [];
     // Battery scans and companion controls share one RFCOMM session per device.
@@ -43,7 +50,7 @@ internal sealed class NothingBatteryService
     }
 
     public async Task<(TwsBatteryReading? Reading, bool Failed)> ReadWithStatusAsync(
-        string? bluetoothAddress, TimeSpan timeout)
+        string? bluetoothAddress, TimeSpan timeout, bool forceRefresh = false)
     {
         if (!TryParseAddress(bluetoothAddress, out var address))
         {
@@ -52,8 +59,9 @@ internal sealed class NothingBatteryService
 
         lock (_syncRoot)
         {
+            if (forceRefresh) _cache.Remove(address);
             if (_cache.TryGetValue(address, out var cached) &&
-                DateTimeOffset.UtcNow - cached.Timestamp <= CacheLifetime)
+                CanReuse(cached.Timestamp, DateTimeOffset.UtcNow))
             {
                 return (cached.Reading, false);
             }
@@ -66,7 +74,7 @@ internal sealed class NothingBatteryService
         {
             await deviceLock.WaitAsync(cancellation.Token);
             acquired = true;
-            var reading = await ReadFromDeviceAsync(address, timeout, cancellation.Token);
+            var reading = await _read(address, timeout, cancellation.Token);
             if (reading is not null)
             {
                 lock (_syncRoot)
@@ -555,6 +563,9 @@ internal sealed class NothingBatteryService
             System.Globalization.CultureInfo.InvariantCulture,
             out address);
     }
+
+    internal static bool CanReuse(DateTimeOffset measured, DateTimeOffset now) =>
+        now >= measured && now - measured <= CacheLifetime;
 
     private sealed record CachedReading(
         TwsBatteryReading Reading,

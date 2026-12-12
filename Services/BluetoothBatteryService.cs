@@ -59,7 +59,7 @@ internal sealed class BluetoothBatteryService : IDisposable
 
     public void ResetGattSession() => _propertyGatt.Retain([]);
 
-    public async Task<BluetoothScanResult> ScanAsync(bool refreshGattBattery = false)
+    public async Task<BluetoothScanResult> ScanAsync(bool refreshGattBattery = false, bool refreshNothing = false)
     {
         var radioState = await GetBluetoothAvailabilityAsync();
         if (radioState != BluetoothAvailability.Available)
@@ -119,7 +119,7 @@ internal sealed class BluetoothBatteryService : IDisposable
                     device.Id,
                     await _nothingBatteryService.ReadWithStatusAsync(
                         device.Address,
-                        TimeSpan.FromSeconds(4))));
+                        TimeSpan.FromSeconds(4), forceRefresh: refreshNothing)));
                 devices = ApplyNothingBatteryReadings(devices, await Task.WhenAll(reads));
             }
 

@@ -45,6 +45,11 @@ internal static class FlyoutTests
         static PanelDevice Row(BluetoothBatteryDevice d) => new(d, d.Name, d.Id == "buds", true, null);
         var language = AppText.Culture;
         AppText.Apply(AppLanguage.Russian);
+        var headset = buds with { BatterySource = BatteryReadingSource.NothingRfcomm };
+        var tip = TrayToolTip.Format(headset, headset.Name, false, false);
+        Check(tip.Contains("76%") && tip.Contains("RFCOMM") && tip.Contains(AppText.Get("LastKnown")),
+            "Tooltip identifies last reading, protocol and lowest earbud");
+        Check(!TrayToolTip.Format(offline, offline.Name, false, true).Contains('%'), "Offline tooltip");
         var openedHistory = false;
         using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
         var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
@@ -111,8 +116,11 @@ internal static class FlyoutTests
         window.Show();
         window.SelectPage(1);
         var now = DateTimeOffset.UtcNow;
-        chart.SetData([new(now.AddMinutes(-5), 89, BatteryReadingSource.BluetoothGatt, null, true),
+        chart.SetData([new(now.AddHours(-3), 95, BatteryReadingSource.BluetoothGatt, null, true),
+            new(now.AddMinutes(-5), 89, BatteryReadingSource.BluetoothGatt, null, true),
             new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromHours(1), null);
+        Check(chart.VisibleSamples.Count == 2 && chart.VisibleSamples[0].Level == 89,
+            "CSV snapshot includes only the displayed time range");
         using var screen = new Bitmap(window.Width,window.Height);
         window.DrawToBitmap(screen,new Rectangle(Point.Empty,screen.Size));
         Check(history.Visible && !general.Visible && chart.AccessibleName!.Contains("81%"), "Settings history and chart");

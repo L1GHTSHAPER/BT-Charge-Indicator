@@ -461,4 +461,9 @@ Windows: {1}
   <data name="OneWeek" xml:space="preserve"><value>Последние 7 дней</value></data>
   <data name="Charging" xml:space="preserve"><value>Заряжается</value></data>
   <data name="NotCharging" xml:space="preserve"><value>Не заряжается</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>Не удалось сохранить настройки. После выхода изменения могут пропасть. Проверьте права на запись в папку профиля.</value></data>
+  <data name="ExportCsv" xml:space="preserve"><value>Экспорт CSV</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Очистить историю</value></data>
+  <data name="ClearHistoryPrompt" xml:space="preserve"><value>Удалить историю устройства «{0}» за все периоды? Настройки и последнее показание сохранятся.</value></data>
+  <data name="HistoryWriteFailed" xml:space="preserve"><value>Не удалось записать файл. Проверьте свободное место и права на запись в папку.</value></data>
 </root>

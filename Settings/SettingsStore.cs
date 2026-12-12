@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BTChargeIndicator.Services;
 
 namespace BTChargeIndicator.Settings;
 
@@ -33,13 +34,14 @@ internal sealed class SettingsStore
             settings.Normalize();
             return settings;
         }
-        catch
+        catch (Exception ex)
         {
+            AppLogger.Error("Could not load settings.", ex);
             return new AppSettings();
         }
     }
 
-    public void Save(AppSettings settings)
+    public bool Save(AppSettings settings)
     {
         try
         {
@@ -50,10 +52,12 @@ internal sealed class SettingsStore
             var temporaryPath = _settingsPath + ".tmp";
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, JsonOptions));
             File.Move(temporaryPath, _settingsPath, true);
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Настройки не должны мешать работе приложения, даже если профиль недоступен для записи.
+            AppLogger.Error("Could not save settings.", ex);
+            return false;
         }
     }
 }

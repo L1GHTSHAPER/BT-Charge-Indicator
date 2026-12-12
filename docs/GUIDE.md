@@ -1,0 +1,67 @@
+# User guide
+
+[Quick start](../README.md) · [Device compatibility](COMPATIBILITY.md)
+
+## Tray and appearance
+
+By default the icon shows the lowest available charge among connected devices. Hover to see the source. A question mark indicates no eligible reading. **Settings → Devices** lets you prioritize a device. If it disconnects, the icon falls back to other devices. Priority resumes when the same device key returns. **Appearance** controls the panel theme, case inclusion and optional individual device icons. Ignoring a case affects tray readings only.
+
+The app theme follows Windows by default. Selecting Light or Dark under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
+
+![Light settings window](settings-light.png)
+
+### Charging and runtime
+
+When a compatible report includes charging flags, the panel shows the state separately for each earbud and the case. Missing flags stay unknown. Disconnected devices and last-known percentages do not indicate live charging. The flags come from [Google Fast Pair](https://developers.google.com/nearby/fast-pair/specifications/extensions/batterynotification), [Nothing/CMF companion packets](https://github.com/SoaOaoS/something-x/blob/main/nothing_app/protocol.py) and [AirPods proximity advertisements](https://github.com/f-fritz/ha-airpods-bridge). Availability varies by firmware and connection state.
+
+![Example of charging indicators and estimated runtime using sample data](charging-status.png)
+
+Open the graph icon or **Settings → History** to see the last hour, day or week. Hover over a measurement to read its time and value. Each device has its own timeline. The app records new measurements locally and leaves gaps between sessions. Windows properties without timestamps may only produce a measurement when the value changes.
+
+Runtime is an estimate at the recent discharge rate. It needs at least 15 minutes of measurements and two drops totaling three percentage points or more. For earbuds it uses the lower available earbud charge, excluding the case. Charging, rising levels, stale measurements and session changes interrupt the estimate.
+
+![History screen with sample earbud and case measurements](charge-history.png)
+
+### Export or clear history (1.11)
+
+In **Settings → History**, select a device and time range. Scroll below the chart for **Export CSV**. The file contains only the displayed samples with UTC timestamps, charge levels, charging flags, source and session boundaries. Empty fields indicate unknown values. Device names and addresses are omitted.
+
+**Clear device history** asks for confirmation and clears all periods for the selected device. Preferences and the last known reading are stored separately. Recording resumes with the next new measurement.
+
+### Gaming mode
+
+For compatible connected Nothing/CMF headphones and UGREEN Studio Pro (HP206), use **Gaming mode** in the device panel. The current mode is read on connection and refreshed in the background every 30 seconds; opening the menu does not start a blocking read. A click takes priority over a periodic read, performs a fresh check and verifies the mode after switching. A confirmation appears only after the headphones report the requested state. Device submenus also contain a direct switch, **Enable gaming mode on connection**, and **Refresh gaming mode status**. The automatic setting is saved per device and also applies when the app starts with headphones already connected; a manual toggle leaves it unchanged. When the current mode is unknown, the quick action reads it and attempts to enable low latency. Unsupported firmware or a busy companion connection may prevent control. This controls the headphones' firmware mode; latency still depends on the PC's audio path and Bluetooth connection. It does not select a Windows audio codec. Compare an immediate game action with its sound to evaluate delay; normal music playback is not a latency measurement.
+
+### Language and notifications
+
+The app uses Russian when the Windows display language is Russian and English for other display languages. Select **Language / Язык → Automatic (Windows), Русский, or English** under **Settings → General** to choose a language. The selection is saved and applies immediately to menus, dialogs, new Windows notifications, and active connection cards. Device names stay as you entered them. Windows owns the generic buttons in its standard message boxes.
+
+Choose a style from **Tray icon style / Вид значка в трее** under **Settings → Appearance**. The selection is saved automatically; every style indicates low charge in red, medium charge in amber, and unavailable readings with a question mark.
+
+![Ten tray icon styles on dark and light backgrounds, at 32 and 16 pixels](tray-icon-styles.png)
+
+On first run, the app creates a Start menu shortcut for itself so Windows can display native notifications. Moving the portable executable is supported; the shortcut is refreshed on the next launch.
+
+Connection cards appear in the lower-right screen corner, slide and fade in, and close automatically after four seconds. They preserve focus, respect Windows' animation setting, and combine Classic/BLE endpoints into one device notification. Hidden devices and failed scans do not produce cards. Hover to pause a card. **Settings → Notifications** includes card previews, battery warning sound and an optional quiet mode for fullscreen games and presentation mode as reported by Windows. Low battery warnings are re-evaluated on the next scan after quiet mode ends.
+
+![Connection and disconnection animation preview](connection-animation.gif)
+
+When a connection also reports low battery, the Windows warning waits until the connection cards have closed. Device state, charge, and notification settings are checked again before showing the warning.
+
+If Windows assigns a new identifier after re-pairing, select the device again under **Settings → Devices**.
+
+### Tray settings and compatibility
+
+The single tray icon prefers current readings. When only an old or undated value is available for a connected device, a gray percentage with a dashed underline and a **Last known** tooltip identifies it. A preferred device takes priority while it is connected and has a reading. An unchanged Windows/HFP value can remain last known throughout a connection.
+
+Enable **Separate device icons** under **Settings → Appearance**. By default this shows up to three connected devices reporting a battery. To specify which devices to show, right-click the tray icon and open **Devices → Choose up to three devices**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
+
+## Reading freshness
+
+Freshness starts at receipt of the report. Nothing/CMF readings last 75 seconds, Fast Pair advertisements 2 minutes, AirPods advertisements 10 minutes, and uncached GATT and DualSense HID readings 5 minutes. Windows property, HFP and PnP snapshots have no measurement timestamp. A change within the current connection qualifies for 5 minutes. Repeated snapshots retain their original time. Disconnecting, sleep, Bluetooth off and restarting the app invalidate freshness. The device menu can still show the last known value and diagnostics retain its timestamp. Only current readings can trigger low battery warnings.
+
+The 75-second limit allows the default one-minute refresh to finish. Scheduled and manual scans bypass the 45-second Nothing/CMF cache used for bursts of device events. With a five-minute interval the icon can go gray between scans.
+
+## Privacy
+
+BT Charge Indicator processes Bluetooth device data locally and does not collect analytics or send device information. When automatic update checks are enabled, it contacts only the public GitHub Releases API for this repository; the option can be disabled in **Settings → General**.

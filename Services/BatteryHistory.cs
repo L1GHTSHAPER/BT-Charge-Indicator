@@ -74,7 +74,9 @@ internal sealed class BatteryHistory
             return false;
         var seconds = entry.Device.BatterySource switch
         {
-            BatteryReadingSource.NothingRfcomm => 45,
+            // Allow one default 60 s polling interval plus scan latency. A failed
+            // read or session change still invalidates the sample immediately.
+            BatteryReadingSource.NothingRfcomm => 75,
             BatteryReadingSource.GoogleFastPairAdvertisement => 120,
             BatteryReadingSource.AirPodsAdvertisement => 600,
             _ => 300

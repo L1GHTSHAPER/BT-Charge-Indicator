@@ -48,6 +48,17 @@ internal static class ChargeLogTests
             log.Record("headset", Sample(0,10) with { MeasuredAt = now.AddMinutes(1),
                 Components = new(98,80,10,true,false,false) }, now.AddMinutes(1));
             Check(log.Estimate("headset",now.AddMinutes(1)) is null, "Charging pauses prediction");
+            using var csv = new StringWriter();
+            HistoryCsv.Write(csv, log.Samples("headset").TakeLast(1));
+            var lines = csv.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            Check(lines.Length == 2 && lines[1].EndsWith("Z,10,98,80,10,True,False,False,BluetoothGatt,False")
+                && !lines[1].Contains("headset"), "CSV uses UTC, component flags and no device key");
+            Check(log.TryClear("BUDS") && log.Samples("buds").Count == 0, "Clear only selected series");
+            var reloaded = new ChargeLog(file);
+            Check(!reloaded.Keys.Contains("buds") && reloaded.Samples("a").Count > 0,
+                "Clear persists without losing other devices");
+            log.Record("buds", Sample(0,45), now);
+            Check(log.Samples("buds").Single().Start, "New reading starts a session after clearing");
             log.EndAll();
             log.Record("headset", Sample(-3,10) with { Components = new(98,78,10) },now.AddMinutes(3));
             Check(log.Samples("headset")[^1].Start && log.Estimate("headset",now.AddMinutes(3)) is null, "Reconnect gap");

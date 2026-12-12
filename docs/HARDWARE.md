@@ -1,0 +1,19 @@
+# Windows smoke checklist (hardware verification pending)
+
+Run the Release EXE on Windows with the indicated device paired. Record Windows build, adapter model and device firmware alongside each result.
+
+| Check | CMF Buds Pro 2 | DualSense over Bluetooth |
+|---|---|---|
+| Cold start and restart | Inspect source and time. Compare reported left/right/case with the companion app when available. Missing components stay blank. | Confirm the controller is connected over Bluetooth. Check the single reported charge and source. |
+| Sleep and resume, then radio off/on | Old charge must be marked last known until a new report. No low warning from cache. | Repeat with controller connected before sleep. Check that an old HID report never becomes current on resume. |
+| Disconnect and reconnect | Prioritize the buds, disconnect them with the controller still connected, and confirm the icon and tooltip switch to the controller. Reconnect and inspect the next measurement. | Repeat with the controller prioritized and buds connected. |
+| Separate icons | Select both devices, restart and disconnect each in turn. Verify icon count, names and menu access. | Check the same sequence and the neutral menu icon after both disconnect. |
+| Alerts | Set a device threshold, compare with global inheritance, disable alerts and exercise snooze on a fresh low report when available. | Repeat with a different threshold. Record an untested case if a suitable level is unavailable. |
+
+Availability of per-component reports depends on the device, firmware and transport. The controller exposes a single battery, while the buds may provide separate components. This checklist records expected behavior for a future hardware run.
+
+## Additional checks for 1.11
+
+- Leave CMF buds connected through three one-minute refreshes. Watch for a gray icon between successful polls and verify the source in the tooltip.
+- Disconnect and reconnect the preferred device while a second device has a lower charge. Confirm priority returns with the same identifier.
+- Use a disposable test profile with two devices. Export the last hour and compare the UTC rows to the chart. Cancel clearing once, then confirm and restart. Check that only the selected history was cleared.

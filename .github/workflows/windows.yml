@@ -10,8 +10,8 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet build BTChargeIndicator.csproj -c Release
@@ -25,7 +25,7 @@ jobs:
           } else {
             ./tools/prepare-release.ps1
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: BTChargeIndicator-win-x64
           path: |
@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: BTChargeIndicator-win-x64
       - name: Verify checksum and create draft

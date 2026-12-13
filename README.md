@@ -29,6 +29,12 @@ Click a device card to open its settings and check when its charge was last meas
 2. Look for the percentage in the notification area. Check the hidden icons if needed.
 3. Click for the panel, right-click for device actions or double-click for Windows Bluetooth settings.
 
+## Tray menu in the 2.0 preview
+
+Right-click to see up to three connected devices and open History, refresh readings or toggle the widget. **All devices** includes offline devices, hidden entries and tray icon selection. **More** contains Windows Bluetooth settings, update checks and app information.
+
+![Right-click menu with sample readings](docs/tray-menu.png)
+
 ## What you can do
 
 - Pin a preferred device or show up to three tray icons. Exclude the charging case from the tray percentage.

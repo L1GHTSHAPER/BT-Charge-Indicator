@@ -4,6 +4,7 @@ All notable changes to BT Charge Indicator are documented here.
 
 ## 2.0.0 - Unreleased
 
+- Right-click a tray icon for up to three connected devices, battery details, History and the widget switch. Separate icons put their own device first.
 - See individual battery rings and charging indicators for supported earbuds and cases.
 - Click a device in the panel to open its settings. Check the latest charge, reading source and measurement time there.
 - Pin a movable battery widget to the desktop, switch to a compact view and restore its position on startup.

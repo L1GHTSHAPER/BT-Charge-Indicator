@@ -46,3 +46,4 @@ Availability of per-component reports depends on the device, firmware and transp
 - Verify the long-range chart on a profile with older samples and compare filtered views with the full CSV for that period.
 - Try quiet hours across midnight, per-device Windows sounds and both smart alerts with current readings. Confirm silence for stale data.
 - Exercise all six themes and switch between Russian, English and Simplified Chinese with the widget open.
+- Right-click the second and third tray icons and check the first device in each menu. Open a submenu through a refresh and change a toggle. Try a long device name, a missing reading, keyboard navigation and Windows high contrast.

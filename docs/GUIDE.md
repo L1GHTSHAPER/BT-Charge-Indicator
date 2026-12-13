@@ -80,7 +80,13 @@ If Windows assigns a new identifier after re-pairing, select the device again un
 
 The single tray icon prefers current readings. When only an old or undated value is available for a connected device, a gray percentage with a dashed underline and a **Last known** tooltip identifies it. A preferred device takes priority while it is connected and has a reading. An unchanged Windows/HFP value can remain last known throughout a connection.
 
-Enable **Separate device icons** under **Settings → Appearance**. By default this shows up to three connected devices reporting a battery. To specify which devices to show, right-click the tray icon and open **Devices → Choose up to three devices**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
+Enable **Separate device icons** under **Settings → Appearance**. By default this shows up to three connected devices reporting a battery. To specify which devices to show, right-click the tray icon and open **All devices → Choose up to three devices**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
+
+## Right-click menu
+
+The first three connected, visible devices appear at the top. The preferred device comes first in single-icon mode. In separate-icon mode the clicked device takes priority. The badge uses the tray's case setting, and the component line still shows any reported case level. Hover over a shortened name to see the complete label.
+
+Open a device submenu for **Device settings**, **Rename** or **Device diagnostics**. **All devices** includes disconnected devices, the hidden-device list and tray icon options. **History**, **Refresh battery levels** and the widget switch are on the first level. Under **More**, open Windows Bluetooth settings, check for updates or view app information. Available and pending updates appear on the first level.
 
 ## Polling and shortcuts
 

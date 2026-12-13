@@ -1,4 +1,7 @@
 using BTChargeIndicator.UI;
+using BTChargeIndicator.Localization;
+using BTChargeIndicator.Models;
+using BTChargeIndicator.Settings;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -13,6 +16,7 @@ internal static class TrayMenuTests
             {
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
                 Run();
+                CheckTrayCommands();
                 FlyoutTests.Run();
                 completion.SetResult();
             }
@@ -120,6 +124,77 @@ internal static class TrayMenuTests
         PumpFor(80);
         Check(root.IsDisposed && builds == buildsBeforeExit, "Exit cancels pending and late rebuild requests");
         Console.WriteLine("Native tray menu lifecycle tests passed.");
+    }
+
+    private static void CheckTrayCommands()
+    {
+        var offline = new BluetoothBatteryDevice("off", "Disconnected", 1, false, null, null);
+        var buds = new BluetoothBatteryDevice("buds", "CMF & " + new string('X', 180), 18, true, null, null)
+            { Components = new(82, 76, 18) };
+        var mouse = new BluetoothBatteryDevice("mouse", "Mouse", 60, true, null, null);
+        BluetoothBatteryDevice[] devices = [offline, mouse, mouse with { Id = "keyboard" },
+            mouse with { Id = "speaker" }, buds, mouse with { IsConnected = null }];
+        var quick = TrayApplicationContext.QuickDevices(devices, d => d == buds).ToArray();
+        Check(quick.Length == 3 && quick[0] == buds && quick[1] == mouse &&
+            quick.All(d => d.IsConnected == true), "Quick menu prefers the selected device and limits to three online devices");
+        Check(!TrayApplicationContext.QuickDevices([offline], _ => true).Any(), "No offline shortcuts");
+
+        foreach (var language in new[] { AppLanguage.Russian, AppLanguage.English, AppLanguage.Chinese })
+        {
+            AppText.Apply(language);
+            using var onlyCase = TrayCommand.Device(buds with { Components = new(null, null, 18) },
+                "Case", AppText.Get("CurrentReading"), true, 20, false);
+            Check(onlyCase.AccessibleName!.Contains("18%") && onlyCase.AccessibleName.Contains("—"),
+                "A case excluded from the badge remains visible as a component");
+            using var menu = CreateMenu("initial");
+            using var controller = new TrayMenuController(menu, () =>
+            {
+                var replacement = new ContextMenuStrip();
+                replacement.Items.Add(new TrayHeading(AppText.Format("MenuCount", 3), true));
+                var row = TrayCommand.Device(buds, buds.Name, AppText.Get("CurrentReading"), true, 20, false);
+                row.DropDownItems.Add(new TrayCommand(AppText.Get("MenuDeviceSettings"), "\uE713"));
+                row.DropDownItems.Add(new TrayCommand(AppText.Get("MenuWarnings"), "\uEA8F", toggle:true)
+                    { Checked = true, CheckOnClick = true });
+                replacement.Items.Add(row);
+                replacement.Items.Add(TrayCommand.Device(mouse, mouse.Name, AppText.Get("LastKnown"), false, 20, true));
+                replacement.Items.Add(new TrayCommand(AppText.Get("MenuMore"), "\uE712"));
+                return replacement;
+            }, () => { });
+            menu.Opening += (_, _) => AppTheme.Resolve(PanelTheme.Dark).ApplyMenu(menu);
+            controller.RequestRebuild();
+            menu.Show(Point.Empty);
+            var first = (TrayCommand)menu.Items[1];
+            Check(first.AccessibleName!.Contains(buds.Name) && first.AccessibleName.Contains("76%") &&
+                first.AccessibleName.Contains("18%") && first.ToolTipText?.Contains(buds.Name) == true,
+                "Full name, raw case level and tray value remain accessible");
+            Check(menu.Items[2].AccessibleName!.Contains("~60%") &&
+                menu.Items[2].AccessibleName!.Contains(AppText.Get("LastKnown")), "Old charge is labeled");
+            first.DropDown.Opacity = 0;
+            first.ShowDropDown();
+            if (!SystemInformation.HighContrast)
+            {
+                Check(menu.Width == TrayCommand.RowWidth(menu)+1 && first.Bounds.Right <= menu.Width,
+                    "Long names cannot expand the menu past the action width");
+                Check(first.DropDownItems[1].Bounds.Right <= first.DropDown.Width, "Nested toggles fit");
+            }
+            foreach (var theme in Enum.GetValues<PanelTheme>())
+            {
+                AppTheme.Resolve(theme).ApplyMenu(menu);
+                using var picture = new Bitmap(menu.Width,menu.Height);
+                menu.DrawToBitmap(picture,menu.ClientRectangle);
+                using var child = new Bitmap(first.DropDown.Width,first.DropDown.Height);
+                first.DropDown.DrawToBitmap(child,first.DropDown.ClientRectangle);
+            }
+            controller.RequestRebuild();
+            var toggle = (TrayCommand)first.DropDownItems[1];
+            toggle.PerformClick();
+            Check(!toggle.Checked && !first.IsDisposed, "Toggle survives a queued refresh");
+            first.HideDropDown();
+            menu.Close();
+            PumpUntil(() => first.IsDisposed);
+        }
+        AppText.Apply(AppLanguage.Auto);
+        Console.WriteLine("Quick device menu, long names, toggle and theme tests passed.");
     }
 
     private static ContextMenuStrip CreateMenu(string text)

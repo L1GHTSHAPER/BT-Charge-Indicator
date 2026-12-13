@@ -5,6 +5,8 @@ using BTChargeIndicator.Services;
 
 namespace BTChargeIndicator.UI;
 
+internal enum GraphMode { All, Discharge, Charge }
+
 internal sealed class HistoryChart : Control
 {
     private readonly ToolTip _tip = new();
@@ -14,22 +16,28 @@ internal sealed class HistoryChart : Control
     private TimeSpan _span;
     private string? _estimate;
     private ChargeSample? _hover;
+    private GraphMode _mode;
+    private bool _chargingForecast;
+    private BatteryStats _stats;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal AppTheme Colors { get; set; } = new(false);
 
     public HistoryChart()
     {
         DoubleBuffered = true;
-        Size = new Size(SettingsWindow.RowWidth, 282);
+        Size = new Size(SettingsWindow.RowWidth, 342);
         AccessibleRole = AccessibleRole.Graphic;
     }
 
-    public void SetData(IReadOnlyList<ChargeSample> samples, DateTimeOffset now, TimeSpan span, string? estimate)
+    public void SetData(IReadOnlyList<ChargeSample> samples, DateTimeOffset now, TimeSpan span, string? estimate, GraphMode mode = GraphMode.All, bool chargingForecast = false)
     {
         _start = now - span;
         _span = span;
         _samples = samples.Where(s => s.Time >= _start && s.Time <= now).ToArray();
         _estimate = estimate;
+        _mode = mode;
+        _chargingForecast = chargingForecast;
+        _stats = BatteryStats.Calculate(_samples);
         AccessibleName = AppText.Get("History") + " · " + (estimate ?? AppText.Get("EstimatePending")) +
             (_samples.Length > 0 ? " · " + Describe(_samples[^1]) : " · " + AppText.Get("EmptyHistory"));
         _hover = null;
@@ -55,13 +63,21 @@ internal sealed class HistoryChart : Control
     }
 
     private float X(ChargeSample sample) => 53 + 407 * (float)((sample.Time-_start) / _span);
-    private static float Y(int n) => 203 - 1.17f*n;
+    private static float Y(int n) => 263 - 1.17f*n;
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
         float x = e.X * 488f / Width;
-        var nearest = _samples.MinBy(s => Math.Abs(X(s)-x));
+        int lo = 0, hi = _samples.Length;
+        while (lo < hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (X(_samples[mid]) < x) lo = mid + 1;
+            else hi = mid;
+        }
+        var nearest = lo < _samples.Length ? _samples[lo] : null;
+        if (lo > 0 && (nearest is null || x - X(_samples[lo-1]) < X(nearest) - x)) nearest = _samples[lo-1];
         if (nearest is not null && Math.Abs(X(nearest)-x) > 20) nearest = null;
         if (_hover == nearest) return;
         _hover = nearest;
@@ -81,9 +97,9 @@ internal sealed class HistoryChart : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.ScaleTransform(Width/488f,Height/282f);
+        g.ScaleTransform(Width/488f,Height/342f);
         g.Clear(Colors.Background);
-        Surface.Fill(g,Colors.Surface,new Rectangle(0,0,488,282),13);
+        Surface.Fill(g,Colors.Surface,new Rectangle(0,0,488,342),13);
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         void TextAt(string text, int x, int y, int size, Color color, bool bold = false)
         {
@@ -91,7 +107,7 @@ internal sealed class HistoryChart : Control
             using var brush = new SolidBrush(color);
             g.DrawString(text,font,brush,x,y);
         }
-        TextAt(AppText.Get("Forecast"),18,13,13,Colors.Muted);
+        TextAt(AppText.Get(_chargingForecast ? "ForecastCharging" : "Forecast"),18,13,13,Colors.Muted);
         if (_samples.Length == 0)
         {
             TextAt("—",18,34,21,Colors.Text);
@@ -100,9 +116,21 @@ internal sealed class HistoryChart : Control
         }
         else
         {
-            TextAt(_estimate ?? AppText.Get("EstimatePending"),18,36,_estimate is null ? 13 : 19,
+            TextAt(_estimate ?? AppText.Get("EstimatePending"),18,36,_estimate is null ? 12 : 19,
                 _estimate is null ? Colors.Muted : Colors.Accent, _estimate is not null);
+            string Rate(double? value) => value.HasValue ? AppText.Format("RateValue", value.Value) : "—";
+            void Metric(int i, string key, string value)
+            {
+                TextAt(AppText.Get(key), 17 + i * 115, 76, 11, Colors.Muted);
+                TextAt(value, 17 + i * 115, 95, 15, Colors.Text, true);
+            }
             using var line = new Pen(Colors.Line);
+            g.DrawLine(line, 18, 67, 470, 67);
+            Metric(0, "DrainRate", Rate(_stats.Drain));
+            Metric(1, "ObservedRun", _stats.LastRun is { } duration ?
+                AppText.Format("RunValue", (int)duration.TotalHours, duration.Minutes) : "—");
+            Metric(2, "LeftRate", Rate(_stats.Left));
+            Metric(3, "RightRate", Rate(_stats.Right));
             foreach (var charge in new[] { 100, 75, 50, 25, 0 })
             {
                 g.DrawLine(line,53,Y(charge),460,Y(charge));
@@ -111,37 +139,58 @@ internal sealed class HistoryChart : Control
             for (int i=0;i<=4;i++)
             {
                 var local = (_start + _span*(i/4d)).ToLocalTime();
-                TextAt(local.ToString(_span.TotalDays > 1 ? "dd.MM" : "HH:mm"),36+i*102,211,11,Colors.Muted);
+                TextAt(local.ToString(_span.TotalDays > 1 ? "dd.MM" : "HH:mm"),36+i*102,271,11,Colors.Muted);
             }
-            if (_hover != null) g.DrawLine(line,X(_hover),80,X(_hover),206);
+            if (_hover != null) g.DrawLine(line,X(_hover),140,X(_hover),266);
             int legend = 19;
             void Plot(string key, Color color, Func<ChargeSample, int?> level, DashStyle dash)
             {
                 using var pen = new Pen(color,2.2f) { DashStyle = dash, LineJoin = LineJoin.Round };
                 using var dot = new SolidBrush(color);
-                PointF? previous = null;
+                ChargeSample? prior = null;
+                int? previous = null;
                 var seen = false;
+                PointF? lastDrawn = null;
                 foreach (var sample in _samples)
                 {
-                    if (level(sample) is not int n) { previous = null; continue; }
+                    if (level(sample) is not int n) { previous = null; prior = null; continue; }
                     var point = new PointF(X(sample),Y(n));
-                    if (!sample.Start && previous.HasValue) g.DrawLine(pen,previous.Value,point);
-                    var radius = _hover == sample ? 4 : 2;
-                    g.FillEllipse(dot,point.X-radius,point.Y-radius,2*radius,2*radius);
-                    previous = point;
-                    seen = true;
+                    bool link = prior is not null && previous.HasValue && BatteryStats.Linked(prior, sample) &&
+                        (_mode == GraphMode.All || (_mode == GraphMode.Charge ? n > previous : n < previous));
+                    if (link)
+                    {
+                        var start = lastDrawn ?? new PointF(X(prior!), Y(previous!.Value));
+                        if (Math.Abs(start.X - point.X) >= 1 || start.Y != point.Y || _hover == sample)
+                        {
+                            g.DrawLine(pen, start, point);
+                            lastDrawn = point;
+                        }
+                    }
+                    else lastDrawn = null;
+                    if (_mode == GraphMode.All || link)
+                    {
+                        if (_samples.Length < 500 || _hover == sample || !link)
+                        {
+                            var radius = _hover == sample ? 4 : 2;
+                            g.FillEllipse(dot,point.X-radius,point.Y-radius,2*radius,2*radius);
+                        }
+                        seen = true;
+                    }
+                    previous = n;
+                    prior = sample;
                 }
                 if (!seen) return;
-                g.DrawLine(pen,legend,248,legend+20,248);
-                TextAt(AppText.Get(key),legend+25,239,12,Colors.Text);
+                g.DrawLine(pen,legend,308,legend+20,308);
+                TextAt(AppText.Get(key),legend+25,299,12,Colors.Text);
                 legend += 110;
             }
             Plot("Level",Colors.Accent,s => s.Parts is null ? s.Level : null,DashStyle.Solid);
             Plot("LeftBud",Colors.Accent,s => s.Parts?.LeftPercent,DashStyle.Solid);
             Plot("RightBud",Colors.Dark ? Color.Turquoise : Color.Teal,s => s.Parts?.RightPercent,DashStyle.Dash);
             Plot("BatteryCase",Colors.Dark ? Color.SandyBrown : Color.Chocolate,s => s.Parts?.CasePercent,DashStyle.Dot);
+            if (legend == 19) TextAt(AppText.Get("NoTrend"), 18, 298, 12, Colors.Muted);
         }
-        TextAt(AppText.Get("LogRetention"),18,261,11,Colors.Muted);
+        TextAt(AppText.Get("LogRetention"),18,321,11,Colors.Muted);
     }
 
     protected override void Dispose(bool disposing)

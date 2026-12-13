@@ -1,6 +1,7 @@
 using BTChargeIndicator.Localization;
 using BTChargeIndicator.Models;
 using BTChargeIndicator.Services;
+using BTChargeIndicator.Settings;
 
 namespace BTChargeIndicator.UI;
 
@@ -9,26 +10,46 @@ internal sealed partial class TrayApplicationContext
     private void ShowBatteryNotifications()
     {
         ShowLowBatteryNotificationIfNeeded();
-        if (!_settings.FullChargeNotifications || _connectionNotifications.IsBusy || QuietMode) return;
-
-        var messages = new List<string>();
+        var muted = _connectionNotifications.IsBusy || QuietMode;
+        if (!_settings.FullChargeNotifications && !_settings.RuntimeWarning && !_settings.BalanceWarning) return;
+        var notices = new List<(string Title, string Body, AlertTone Tone)>();
         foreach (var device in GetVisibleDevices())
         {
-            var parts = _fullCharge.Take(GetDeviceKey(device));
-            if (parts == ChargedPart.None || !IsCurrent(device) || device.IsConnected != true) continue;
+            var key = GetDeviceKey(device);
+            var current = IsCurrent(device);
+            var pref = GetDevicePreferences(device);
+            var tone = pref.EffectiveTone(_settings.BatterySound);
+            var remaining = current && _settings.RuntimeWarning ? _log.Estimate(key, DateTimeOffset.UtcNow) : null;
+            var reasons = _smart.Evaluate(key, device, remaining, _settings, current, muted || !pref.LowBatteryNotifications);
+            if (reasons != AlertReason.None)
+            {
+                var text = new List<string>();
+                if (reasons.HasFlag(AlertReason.Runtime))
+                    text.Add(AppText.Format("RuntimeMessage", (int)Math.Ceiling(remaining!.Value.TotalMinutes)));
+                if (reasons.HasFlag(AlertReason.Imbalance) && device.Components is { } pair)
+                    text.Add(AppText.Format("BalanceMessage", pair.LeftPercent, pair.RightPercent));
+                notices.Add(("SmartTitle", $"{GetDisplayName(device)} · {string.Join(" · ", text)}", tone));
+            }
+            if (muted || !_settings.FullChargeNotifications) continue;
+            var parts = _fullCharge.Take(key);
+            if (parts == ChargedPart.None || !current || device.IsConnected != true) continue;
             var labels = new List<string>();
             if (parts.HasFlag(ChargedPart.Left)) labels.Add(AppText.Get("LeftBud"));
             if (parts.HasFlag(ChargedPart.Right)) labels.Add(AppText.Get("RightBud"));
             if (parts.HasFlag(ChargedPart.Case)) labels.Add(AppText.Get("BatteryCase"));
             var suffix = labels.Count > 0 ? " · " + string.Join(", ", labels) : "";
-            messages.Add($"{GetDisplayName(device)}{suffix} · 100%");
+            notices.Add(("FullChargeTitle", $"{GetDisplayName(device)}{suffix} · 100%", tone));
         }
-        if (messages.Count == 0) return;
-        var title = AppText.Get("FullChargeTitle");
-        var details = string.Join(Environment.NewLine, messages);
-        if (!DesktopNotificationService.TryShow(title, details, AppText.Get("OpenBluetooth"),
-                "ms-settings:bluetooth", silent: !_settings.BatterySound))
-            _notifyIcon.ShowBalloonTip(5000, title, details, ToolTipIcon.Info);
+        foreach (var group in notices.GroupBy(n => (n.Title, n.Tone)))
+            ShowAlert(group.Key.Title, string.Join(Environment.NewLine, group.Select(n => n.Body)), group.Key.Tone);
+    }
+
+    private void ShowAlert(string titleKey, string body, AlertTone tone, bool snooze = false)
+    {
+        var title = AppText.Get(titleKey);
+        if (!DesktopNotificationService.TryShow(title, body, AppText.Get("OpenBluetooth"),
+            "ms-settings:bluetooth", allowSnooze: snooze, tone: tone))
+            _notifyIcon.ShowBalloonTip(5000, title, body, snooze ? ToolTipIcon.Warning : ToolTipIcon.Info);
     }
 
     private void ConnectionNotifications_Idle(object? sender, EventArgs e)
@@ -66,20 +87,8 @@ internal sealed partial class TrayApplicationContext
             return;
         }
 
-        var details = string.Join(", ", newLowDevices.Select(FormatLowBatteryDevice));
-        if (!DesktopNotificationService.TryShow(
-                AppText.Get("LowBatteryTitle"),
-                details,
-                AppText.Get("OpenBluetooth"),
-                "ms-settings:bluetooth",
-                allowSnooze: true, silent: !_settings.BatterySound))
-        {
-            _notifyIcon.ShowBalloonTip(
-                5000,
-                AppText.Get("LowBatteryTitle"),
-                details,
-                ToolTipIcon.Warning);
-        }
+        foreach (var group in newLowDevices.GroupBy(d => GetDevicePreferences(d).EffectiveTone(_settings.BatterySound)))
+            ShowAlert("LowBatteryTitle", string.Join(", ", group.Select(FormatLowBatteryDevice)), group.Key, true);
     }
 
     private string FormatLowBatteryDevice(BluetoothBatteryDevice device)

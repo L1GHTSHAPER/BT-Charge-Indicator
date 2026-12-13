@@ -13,11 +13,11 @@ internal static class LocalizationTests
 {
     public static async Task RunAsync()
     {
-        foreach (var culture in new[] { "ru-RU", "ru-BY", "en-US", "en-GB", "de-DE", "ja-JP" })
+        foreach (var culture in new[] { "ru-RU", "ru-BY", "en-US", "en-GB", "de-DE", "ja-JP", "zh-CN", "zh-SG" })
         {
             var windowsCulture = CultureInfo.GetCultureInfo(culture);
             Check(AppText.ResolveCulture(AppLanguage.Auto, windowsCulture).Name ==
-                  (culture.StartsWith("ru-", StringComparison.Ordinal) ? "ru" : "en"), "Windows language fallback");
+                  (culture[..2] switch { "ru" => "ru", "zh" => "zh-CN", _ => "en" }), "Windows language fallback");
             Check(AppText.ResolveCulture(AppLanguage.English, windowsCulture).Name == "en", "English override");
             Check(AppText.ResolveCulture(AppLanguage.Russian, windowsCulture).Name == "ru", "Russian override");
         }
@@ -62,6 +62,8 @@ internal static class LocalizationTests
         var resources = new ResourceManager("BTChargeIndicator.Localization.Strings", typeof(AppText).Assembly);
         var english = Entries(resources.GetResourceSet(CultureInfo.InvariantCulture, true, false)!);
         var russian = Entries(resources.GetResourceSet(CultureInfo.GetCultureInfo("ru"), true, false)!);
+        var chinese = Entries(resources.GetResourceSet(CultureInfo.GetCultureInfo("zh-CN"), true, false)!);
+        Check(english.Keys.ToHashSet().SetEquals(chinese.Keys), "Complete Simplified Chinese catalog");
         Check(english.Count > 0 && english.Keys.ToHashSet().SetEquals(russian.Keys),
             "Both language catalogs are complete without resource fallback");
         foreach (var (key, value) in english)
@@ -69,6 +71,9 @@ internal static class LocalizationTests
             Check(!string.IsNullOrWhiteSpace(value) && !string.IsNullOrWhiteSpace(russian[key]), "Nonempty translation: " + key);
             Check(Arguments(value).SequenceEqual(Arguments(russian[key])), "Matching format arguments: " + key);
             // Parsing every template catches malformed braces, including strings not used in the current device state.
+            Check(!string.IsNullOrWhiteSpace(chinese[key]) && Arguments(value).SequenceEqual(Arguments(chinese[key])),
+                "Chinese template arguments: " + key);
+            CompositeFormat.Parse(chinese[key]);
             CompositeFormat.Parse(value);
             CompositeFormat.Parse(russian[key]);
         }
@@ -110,6 +115,8 @@ internal static class LocalizationTests
             }
         }
 
+        AppText.Apply(AppLanguage.Chinese);
+        Check(AppText.Get("PanelTitle") == "设备电量" && AppText.Get("AppSettings") == "设置", "Chinese language switch");
         AppText.Apply(AppLanguage.Russian);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var capturedOperation = Task.Run(async () =>

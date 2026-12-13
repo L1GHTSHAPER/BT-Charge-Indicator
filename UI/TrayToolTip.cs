@@ -10,7 +10,13 @@ internal static class TrayToolTip
         var reading = TrayCharge.FromDevice(device, includeCase);
         if (reading is null) return $"{AppText.Get("NoData")} · {name}";
         var status = AppText.Get(current ? "CurrentReading" : "LastKnown");
-        var source = device.BatterySource switch
+        var source = SourceName(device.BatterySource);
+        var part = reading.Component is null ? "" : " · " + AppText.Get(reading.Component);
+        var protocol = source is null ? "" : " · " + source;
+        return $"{status} {reading.Percent}%{protocol}{part} · {name}";
+    }
+
+    internal static string? SourceName(BatteryReadingSource source) => source switch
         {
             BatteryReadingSource.WindowsDeviceProperty => "Windows",
             BatteryReadingSource.BluetoothHfp => "HFP",
@@ -23,8 +29,4 @@ internal static class TrayToolTip
             BatteryReadingSource.DualSenseHid => "HID",
             _ => null
         };
-        var part = reading.Component is null ? "" : " · " + AppText.Get(reading.Component);
-        var protocol = source is null ? "" : " · " + source;
-        return $"{status} {reading.Percent}%{protocol}{part} · {name}";
-    }
 }

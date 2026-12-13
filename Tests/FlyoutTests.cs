@@ -94,9 +94,10 @@ internal static class FlyoutTests
             Changes(current with { Device = keyboard });
             Changes(current with { Device = null });
         }
+        string? inspected = null;
         var openedHistory = false;
-        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true);
-        var state = new PanelState([Row(buds), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
+        using var panel = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => openedHistory = true, d => inspected = d.Id);
+        var state = new PanelState([Row(buds with { Components = new(82, 76, 18, false, true, false) }), Row(mouse), Row(keyboard), Row(offline), Row(offline with {Name="JBL Flip 6"})],
             AppText.Get("NoConnected"), AppText.Format("UpdatedAt", DateTime.Today.AddMinutes(872)), false, 20, PanelTheme.Dark);
         panel.Present(state, Point.Empty);
         var list = panel.Controls.OfType<Panel>().Single();
@@ -126,6 +127,10 @@ internal static class FlyoutTests
         Check(list.Controls.Count == 33 && list.VerticalScroll.Visible, "Long lists scroll without truncation");
         panel.UpdateState(state with { Devices = [], Refreshing = true });
         Check(list.Controls.Count == 2 && !list.VerticalScroll.Visible, "Empty state fits with action");
+        panel.UpdateState(state);
+        ((Button)list.Controls["device:mouse"]!).PerformClick();
+        Check(inspected == mouse.Id && !panel.Visible, "Device selects its settings page");
+        panel.Present(state, Point.Empty);
         var until = Environment.TickCount64 + 1500;
         while (panel.Opacity < 1 && Environment.TickCount64 < until)
         {
@@ -135,6 +140,48 @@ internal static class FlyoutTests
         Check(panel.Opacity == 1, "Opening animation completes");
         panel.Controls.OfType<Button>().Single(b => b.AccessibleName == AppText.Get("History")).PerformClick();
         Check(openedHistory && !panel.Visible, "History shortcut");
+        if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } snapshotPath)
+        {
+            AppText.Apply(AppLanguage.English);
+            using var en = new BatteryFlyout(() => {}, () => {}, () => {}, _ => {}, () => {}, _ => {}) { Opacity = 0 };
+            en.Present(state, Point.Empty);
+            foreach (var theme in new[] { PanelTheme.Dark, PanelTheme.Light })
+            {
+                en.UpdateState(state with { Theme = theme, Status = AppText.Format("UpdatedAt", DateTime.Today.AddMinutes(872)) }, true);
+                using var image = new Bitmap(en.Width, en.Height);
+                en.DrawToBitmap(image, en.ClientRectangle);
+                image.Save(Path.Combine(snapshotPath, $"panel-{theme}-en.png"));
+            }
+            AppText.Apply(AppLanguage.Russian);
+        }
+        using (var widget = new DesktopWidget(() => { }, () => { }, _ => { }, d => inspected = d.Id) { Opacity = 0 })
+        {
+            var area = new Rectangle(-1600, 0, 1600, 870);
+            Check(DesktopWidget.Fit(new Point(9000, 9000), new Size(330, 200), area) == new Point(-330, 670),
+                "Widget restored into visible work area");
+            widget.Present(state with { Theme = PanelTheme.Forest, Devices =
+                [state.Devices[0], Row(mouse with { BatterySource = BatteryReadingSource.BluetoothGatt }),
+                 Row(keyboard with { BatterySource = BatteryReadingSource.WindowsDeviceProperty }), Row(offline)] }, true, false, Point.Empty);
+            int fullWidth = widget.Width;
+            var rows = widget.Controls.OfType<Panel>().Single();
+            Check(widget.TopMost && rows.Controls.Count == 3, "Pinned widget skips disconnected devices");
+            ((Button)rows.Controls[2]).PerformClick();
+            Check(inspected == keyboard.Id, "Widget device opens settings");
+            if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } widgetPath)
+            {
+                using var picture = new Bitmap(widget.Width, widget.Height);
+                widget.DrawToBitmap(picture, widget.ClientRectangle);
+                picture.Save(Path.Combine(widgetPath,"widget.png"));
+            }
+            widget.Present(state with { Devices = [Row(buds) with { LastKnown = true }] }, false, true, Point.Empty);
+            Check(!widget.TopMost && widget.Width < fullWidth &&
+                rows.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Compact last known state");
+            widget.Present(state with { Devices = many }, false, false, Point.Empty);
+            Application.DoEvents();
+            Check(rows.VerticalScroll.Visible && rows.Controls.Count == 31, "Widget scrolls long connected lists");
+            widget.Present(state with { Devices = [] }, false, false, Point.Empty);
+            Check(rows.Controls[0] is Label, "Widget handles an empty scan");
+        }
         using var menu = new ContextMenuStrip { Opacity = 0, DropShadowEnabled = false };
         var sub = new ToolStripMenuItem("Devices");
         sub.DropDownItems.Add(new ToolStripMenuItem("Device") { Checked = true });
@@ -153,6 +200,9 @@ internal static class FlyoutTests
         using var window = new SettingsWindow(() => PanelTheme.Dark) { Opacity = 0 };
         var general = window.AddPage("General", "\uE713");
         general.Controls.Add(new SwitchRow { Text = "Switch", Checked = true });
+        var selectedTheme = PanelTheme.Dark;
+        var picker = new ThemePicker(selectedTheme, theme => selectedTheme = theme);
+        general.Controls.Add(picker);
         var applied = paletteTest;
         var editor = new TrayPaletteEditor(paletteTest, palette => applied = palette);
         general.Controls.Add(editor);
@@ -161,6 +211,17 @@ internal static class FlyoutTests
         history.Controls.Add(chart);
         window.Finish(0);
         window.Show();
+        Check(picker.Controls.Count == 6 && picker.Controls[5].Bottom <= picker.ClientSize.Height,
+            "Both theme rows fit");
+        foreach (var variant in new[] { PanelTheme.Forest, PanelTheme.Plum, PanelTheme.Dawn })
+        {
+            ((Button)picker.Controls[(int)variant]).PerformClick();
+            Check(selectedTheme == variant && AppTheme.Resolve(variant).Variant == variant, "Custom theme selected");
+        }
+        ((Button)picker.Controls[1]).PerformClick();
+        Check(selectedTheme == PanelTheme.Light && picker.Controls.OfType<SurfaceButton>().Count(b => b.Selected) == 1 &&
+            picker.Controls[1].AccessibilityObject.State.HasFlag(AccessibleStates.Checked),
+            "Theme picker switches to one active selection");
         Check(editor.Controls[0].AccessibleDescription == "#FF0088" &&
               editor.Controls[3].Right <= editor.ClientSize.Width, "Palette preview fits");
         if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } previewPath)
@@ -187,6 +248,15 @@ internal static class FlyoutTests
             new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromHours(1), null);
         Check(chart.VisibleSamples.Count == 2 && chart.VisibleSamples[0].Level == 89,
             "CSV snapshot includes only the displayed time range");
+        foreach (var mode in Enum.GetValues<GraphMode>())
+        {
+            chart.SetData([new(now.AddHours(-1), 85, BatteryReadingSource.BluetoothGatt, null, true),
+                new(now.AddMinutes(-1), 92, BatteryReadingSource.BluetoothGatt, null, false),
+                new(now, 81, BatteryReadingSource.BluetoothGatt, null, false)], now, TimeSpan.FromDays(90), null, mode);
+            using var plot = new Bitmap(chart.Width, chart.Height);
+            chart.DrawToBitmap(plot, chart.ClientRectangle);
+            Check(chart.VisibleSamples.Count == 3, "Chart filters do not discard CSV samples");
+        }
         using var screen = new Bitmap(window.Width,window.Height);
         window.DrawToBitmap(screen,new Rectangle(Point.Empty,screen.Size));
         Check(history.Visible && !general.Visible && chart.AccessibleName!.Contains("81%"), "Settings history and chart");

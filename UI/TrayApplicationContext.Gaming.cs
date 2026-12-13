@@ -13,7 +13,7 @@ internal sealed partial class TrayApplicationContext
     private ToolStripMenuItem BuildGamingModeToggle(BluetoothBatteryDevice device)
     {
         var key = GetDeviceKey(device);
-        var item = new ToolStripMenuItem();
+        var item = new TrayCommand("", "\uE7FC");
         void Update()
         {
             if (_isExiting || item.IsDisposed) return;
@@ -44,7 +44,10 @@ internal sealed partial class TrayApplicationContext
         var key = GetDeviceKey(device);
         var preferences = GetDevicePreferences(device);
         parent.DropDownItems.Add(BuildGamingModeToggle(device));
-        var automatic = new ToolStripMenuItem(AppText.Get("GamingModeAuto"));
+        var automatic = new TrayCommand(AppText.Get("MenuGamingAuto"), "\uE768", toggle: true)
+        {
+            ToolTipText = AppText.Get("GamingModeAuto")
+        };
         void Update()
         {
             if (_isExiting || automatic.IsDisposed) return;
@@ -64,7 +67,7 @@ internal sealed partial class TrayApplicationContext
             }
         };
         parent.DropDownItems.Add(automatic);
-        var refresh = new ToolStripMenuItem(AppText.Get("GamingModeRefresh"));
+        var refresh = new TrayCommand(AppText.Get("GamingModeRefresh"), "\uE72C");
         void UpdateRefresh()
         {
             if (!_isExiting && !refresh.IsDisposed)
@@ -74,7 +77,6 @@ internal sealed partial class TrayApplicationContext
         refresh.Tag = new GamingModeMenuBinding(key, UpdateRefresh);
         refresh.Click += async (_, _) => await RunGamingModeAsync(device);
         parent.DropDownItems.Add(refresh);
-        parent.DropDownItems.Add(new ToolStripSeparator());
         Update();
         UpdateRefresh();
     }

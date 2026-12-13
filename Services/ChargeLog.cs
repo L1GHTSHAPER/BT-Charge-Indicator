@@ -17,7 +17,8 @@ internal sealed record ChargeSample(DateTimeOffset Time, int Level, BatteryReadi
 
 internal sealed class ChargeLog
 {
-    private const int SampleLimit = 4096;
+    internal const int RetentionDays = 90;
+    private const int SampleLimit = RetentionDays * 24 * 120 + 1;
     private readonly string _path;
     private readonly Dictionary<string, List<ChargeSample>> _series = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _active = new(StringComparer.OrdinalIgnoreCase);
@@ -58,7 +59,7 @@ internal sealed class ChargeLog
     {
         if (device.IsConnected != true) { EndSession(key); return; }
         if (device.Attempt != ReadingAttempt.Success || device.LastKnownOnly || device.ReadFailed ||
-            device.MeasuredAt is not { } time || time > now || time < now.AddDays(-7) ||
+            device.MeasuredAt is not { } time || time > now || time < now.AddDays(-RetentionDays) ||
             device.BatteryPercent is not (>= 0 and <= 100)) return;
         if (!_series.TryGetValue(key, out var series)) _series[key] = series = [];
         var last = series.LastOrDefault();
@@ -73,6 +74,10 @@ internal sealed class ChargeLog
         _dirty = true;
     }
 
+    public TimeSpan? UntilFull(string key, DateTimeOffset now) =>
+        _active.Contains(key) && _series.TryGetValue(key, out var samples)
+            ? BatteryStats.UntilFull(samples, now) : null;
+
     // Use only a continuous discharge segment with two distinct drops.
     public TimeSpan? Estimate(string key, DateTimeOffset now)
     {
@@ -86,7 +91,7 @@ internal sealed class ChargeLog
         for (int i = samples.Count-2; i >= 0 && !first.Start; i--)
         {
             var prior = samples[i];
-            if (prior.Parts?.LeftCharging == true || prior.Parts?.RightCharging == true ||
+            if (!BatteryStats.Linked(prior, first) || prior.Parts?.LeftCharging == true || prior.Parts?.RightCharging == true ||
                 end.Time - prior.Time > TimeSpan.FromHours(4) || prior.RemainingLevel is not int previous ||
                 previous < first.RemainingLevel || prior.Parts?.LeftPercent.HasValue != first.Parts?.LeftPercent.HasValue ||
                 prior.Parts?.RightPercent.HasValue != first.Parts?.RightPercent.HasValue ||
@@ -106,7 +111,10 @@ internal sealed class ChargeLog
     {
         foreach (var (key, values) in _series.ToArray())
         {
-            _dirty |= values.RemoveAll(v => v.Time < now.AddDays(-7) || v.Time > now) > 0;
+            // Lists are chronological. Avoid a full 90-day traversal on every scan.
+            var cutoff = now.AddDays(-RetentionDays);
+            if (values.Count > 0 && (values[0].Time < cutoff || values[^1].Time > now))
+                _dirty |= values.RemoveAll(v => v.Time < cutoff || v.Time > now) > 0;
             if (values.Count == 0) { _series.Remove(key); EndSession(key); }
         }
     }

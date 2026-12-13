@@ -20,7 +20,7 @@ The UGREEN Studio Pro adapter implements the [documented HP206 companion protoco
 
 BT Charge Indicator reads [Battery Service presentation descriptors](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/BAS_v1.1/out/en/index-en.html) through [Windows GATT](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.genericattributeprofile.gattcharacteristic). The Bluetooth SIG namespace assigns [0x010D and 0x010E](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html) to left and right. For other codes the app checks the characteristic label. It never assigns a side based on discovery order.
 
-## Battery Level Status in 1.14
+## Battery Level Status
 
 Each BLE Battery Service is checked for the ordinary Battery Level first. If no valid percentage is readable in that service, the app tries [Battery Level Status (0x2BED)](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html). The [GATT Specification Supplement, section 3.31](https://btprodspecificationrefs.blob.core.windows.net/gatt-specification-supplement/GATT_Specification_Supplement.pdf#page=37) defines the optional identifier, level and power state fields.
 

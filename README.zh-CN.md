@@ -2,7 +2,7 @@
 
 [English](README.md) · [Русский](README.ru.md) · [设备兼容性](docs/COMPATIBILITY.md)
 
-在 Windows 10/11 的系统托盘中查看蓝牙耳机、鼠标、键盘和手柄的电量。[下载最新稳定版](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases/latest)。以下介绍的是 2.0 预览版。
+在 Windows 10/11 的系统托盘中查看蓝牙耳机、鼠标、键盘和手柄的电量。[下载最新稳定版](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/releases/latest)。
 
 ## 快速开始
 

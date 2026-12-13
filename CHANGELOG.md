@@ -2,7 +2,7 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
-## 2.0.0 - Unreleased
+## 2.0.0 - 2026-12-13
 
 - Right-click a tray icon for up to three connected devices, battery details, History and the widget switch. Separate icons put their own device first.
 - See individual battery rings and charging indicators for supported earbuds and cases.
@@ -14,7 +14,7 @@ All notable changes to BT Charge Indicator are documented here.
 - Add Simplified Chinese throughout the app, based on [kewell6688’s translation](https://github.com/L1GHTSHAPER/BT-Charge-Indicator/pull/12).
 - Keep existing device preferences, history and keyboard shortcuts.
 
-## 1.14.0 - Merged into main
+### Bluetooth and performance improvements since 1.13.0
 
 - Prefer the responsive framed CMF battery channel and leave time to try an alternate service after an earbud docks. Retry a failed reading once after eight seconds.
 - Reuse tray icons while the visible charge, style and colors stay the same. Build hidden menu updates on demand.

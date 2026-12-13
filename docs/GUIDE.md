@@ -8,9 +8,9 @@ By default the icon shows the lowest available charge among connected devices. H
 
 The app theme follows Windows by default. Selecting Light, Dark, Forest, Plum or Dawn under **Settings → Appearance** overrides it for the flyout, settings and context menus. The panel skips its opening animation when Windows client animations are disabled.
 
-In the 2.0 preview, click the device card to jump to **Settings → Devices** with that device selected. The reading below its name includes the source and local measurement time when available. The gaming switch remains a separate control.
+Click a device card to jump to **Settings → Devices** with that device selected. The reading below its name includes the source and local measurement time when available. The gaming switch remains a separate control.
 
-![Theme selection and tray appearance in the 2.0 preview](settings-light.png)
+![Theme selection and tray appearance in version 2.0](settings-light.png)
 
 ### Desktop widget
 

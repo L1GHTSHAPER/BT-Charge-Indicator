@@ -317,4 +317,12 @@ Windows：{1}
   <data name="ToneSms" xml:space="preserve"><value>短信</value></data>
   <data name="DeviceWarningAlerts" xml:space="preserve"><value>低电量及智能提醒</value></data>
   <data name="ForecastCharging" xml:space="preserve"><value>预计充满时间</value></data>
+  <data name="MenuDevices" xml:space="preserve"><value>全部设备</value></data>
+  <data name="MenuMore" xml:space="preserve"><value>更多</value></data>
+  <data name="MenuDeviceSettings" xml:space="preserve"><value>设备设置</value></data>
+  <data name="MenuBluetooth" xml:space="preserve"><value>Windows 蓝牙设置</value></data>
+  <data name="MenuRefresh" xml:space="preserve"><value>刷新电量</value></data>
+  <data name="MenuGamingAuto" xml:space="preserve"><value>连接时开启游戏模式</value></data>
+  <data name="MenuWarnings" xml:space="preserve"><value>电量提醒</value></data>
+  <data name="MenuCount" xml:space="preserve"><value>已连接 {0} 台</value></data>
 </root>

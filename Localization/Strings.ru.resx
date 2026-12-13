@@ -547,4 +547,12 @@ Windows: {1}
   <data name="ToneSms" xml:space="preserve"><value>SMS</value></data>
   <data name="DeviceWarningAlerts" xml:space="preserve"><value>Низкий заряд и умные уведомления</value></data>
   <data name="ForecastCharging" xml:space="preserve"><value>Прогноз до полной зарядки</value></data>
+  <data name="MenuDevices" xml:space="preserve"><value>Все устройства</value></data>
+  <data name="MenuMore" xml:space="preserve"><value>Ещё</value></data>
+  <data name="MenuDeviceSettings" xml:space="preserve"><value>Настройки устройства</value></data>
+  <data name="MenuBluetooth" xml:space="preserve"><value>Bluetooth в Windows</value></data>
+  <data name="MenuRefresh" xml:space="preserve"><value>Обновить заряд</value></data>
+  <data name="MenuGamingAuto" xml:space="preserve"><value>Игровой режим: авто</value></data>
+  <data name="MenuWarnings" xml:space="preserve"><value>Предупреждения о заряде</value></data>
+  <data name="MenuCount" xml:space="preserve"><value>Подключено: {0}</value></data>
 </root>

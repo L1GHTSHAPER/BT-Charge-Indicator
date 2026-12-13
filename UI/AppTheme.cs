@@ -40,6 +40,16 @@ internal sealed record AppTheme(bool Dark, PanelTheme Variant = PanelTheme.Syste
 
     public void ApplyMenu(ToolStrip strip)
     {
+        if (strip is ToolStripDropDownMenu popup && strip.Items.OfType<TrayCommand>().Any())
+        {
+            // DropDownMenu normally estimates width from the longest Text even
+            // when items paint their own layout. Match it to the actual rows.
+            popup.ShowImageMargin = false;
+            popup.ShowCheckMargin = SystemInformation.HighContrast;
+            var width = SystemInformation.HighContrast ? 0 : TrayCommand.RowWidth(strip) + 1;
+            popup.MaximumSize = new Size(width, 0);
+            popup.MinimumSize = new Size(width, 0);
+        }
         if (SystemInformation.HighContrast)
         {
             strip.RenderMode = ToolStripRenderMode.System;
@@ -55,6 +65,9 @@ internal sealed record AppTheme(bool Dark, PanelTheme Variant = PanelTheme.Syste
         foreach (ToolStripItem item in strip.Items)
         {
             item.ForeColor = strip.ForeColor;
+            var colors = SystemInformation.HighContrast ? null : this;
+            if (item is TrayHeading heading) heading.Colors = colors;
+            if (item is TrayCommand command) command.Colors = colors;
             if (item is ToolStripMenuItem { HasDropDownItems: true } parent) ApplyMenu(parent.DropDown);
         }
     }
@@ -96,7 +109,7 @@ internal sealed record AppTheme(bool Dark, PanelTheme Variant = PanelTheme.Syste
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             using var pen = new Pen(palette.Line);
-            e.Graphics.DrawLine(pen, 8, e.Item.Height/2, e.Item.Width-8, e.Item.Height/2);
+            e.Graphics.DrawLine(pen, 12, e.Item.Height/2, e.Item.Width-12, e.Item.Height/2);
         }
     }
 }

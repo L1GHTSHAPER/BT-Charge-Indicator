@@ -204,6 +204,7 @@ internal sealed partial class TrayApplicationContext
             if (!enabled) _hotkeys.Disable();
             _settings.HotkeysEnabled = enabled;
             SaveSettings();
+            _trayMenu.RequestRebuild();
         });
         hotkeys.Click += (_, _) => hotkeys.Checked = _settings.HotkeysEnabled;
         SettingsWindow.Section(page, "StartupGroup");

@@ -85,6 +85,31 @@ internal static class UgreenLowLatencyTests
         readOnly.Start(now);
         Check(readOnly.Receive(response, now) is null && readOnly.IsComplete && readOnly.Result.Verified,
             "Background reading never sends a mode write");
+        Check(readOnly.Battery == (20, now), "Captured HP206 battery and receipt time");
+        var studio = Device("UGREEN Studio Pro");
+        var query = new UgreenLowLatencyProtocol(null);
+        query.Start(now);
+        var payload = Convert.FromHexString("3CFFFFA006010000080B00070000000002000009000004050000000C0D0E");
+        Check(query.Receive(new(4, true, payload), now) is null && query.IsComplete, "Battery query never writes");
+        var direct = UgreenLowLatencyService.ApplyBattery(studio, query);
+        Check(direct.BatteryPercent == 60 && direct.MeasuredAt == now &&
+            direct.BatterySource == BatteryReadingSource.UgreenRfcomm, "Studio Pro direct level overrides Windows");
+        var history = new BatteryHistory();
+        history.Observe(studio.Id, direct, now);
+        var fallback = history.Observe(studio.Id, studio with { BatterySource = BatteryReadingSource.PlugAndPlay },
+            now.AddSeconds(1));
+        Check(fallback.HasWindowsReading && fallback.BatteryPercent == 80 && fallback.MeasuredAt is null &&
+            !history.IsCurrent(studio.Id, now.AddSeconds(1)), "Windows fallback does not reuse the RFCOMM time");
+        foreach (var invalid in new UgreenResponse[] { new(4, false, payload), new(8, true, payload),
+            new(4, true, payload[..7]), new(4, true, new byte[8]), new(4, true, [101, .. payload[1..]]) })
+        {
+            var failed = new UgreenLowLatencyProtocol(null);
+            failed.Start(now);
+            failed.Receive(invalid, now);
+            Check(failed.Battery is null && UgreenLowLatencyService.ApplyBattery(studio, failed) == studio &&
+                UgreenLowLatencyService.ApplyBattery(studio with { BatteryPercent = null }, failed).ReadFailed,
+                "Invalid responses preserve the Windows fallback and never create a measurement");
+        }
         var alreadyOn = new UgreenLowLatencyProtocol(true);
         alreadyOn.Start(now);
         Check(alreadyOn.Receive(new(4, true, onPayload), now) is null && alreadyOn.IsComplete,

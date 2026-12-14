@@ -78,7 +78,7 @@ If Windows assigns a new identifier after re-pairing, select the device again un
 
 ### Tray settings and compatibility
 
-The single tray icon prefers current readings. When only an old or undated value is available for a connected device, a gray percentage with a dashed underline and a **Last known** tooltip identifies it. A preferred device takes priority while it is connected and has a reading. An unchanged Windows/HFP value can remain last known throughout a connection.
+The single tray icon prefers current readings. A gray percentage with a dashed underline identifies a stored or expired reading. A preferred device takes priority while it is connected and has a reading. Windows, HFP and PnP values returned for a connected device remain in color even when unchanged. Diagnostics show whether the measurement time is known.
 
 Enable **Separate device icons** under **Settings → Appearance**. By default this shows up to three connected devices reporting a battery. To specify which devices to show, right-click the tray icon and open **All devices → Choose up to three devices**. Each connected selection gets an icon, including a neutral icon if it has no level. Disconnected selections retain their place in settings. With no connected selections one neutral menu icon remains. Turn off separate icons to return to the previous single-icon selection. Each device menu also lets you inherit the global warning threshold or override it.
 
@@ -102,7 +102,7 @@ The app checks the executable against the release asset size, SHA-256 digest and
 
 ## Reading freshness
 
-Freshness starts at receipt of the report. Nothing/CMF readings last 75 seconds, Fast Pair advertisements 2 minutes, AirPods advertisements 10 minutes, and uncached GATT and DualSense HID readings 5 minutes. Windows property, HFP and PnP snapshots have no measurement timestamp. A change within the current connection qualifies for 5 minutes. Repeated snapshots retain their original time. Disconnecting, sleep, Bluetooth off and restarting the app invalidate freshness. The device menu can still show the last known value and diagnostics retain its timestamp. Only current readings can trigger low battery warnings.
+Freshness starts at receipt of the report. Nothing/CMF readings last 75 seconds, Fast Pair advertisements 2 minutes, AirPods advertisements 10 minutes, and UGREEN Studio Pro RFCOMM, uncached GATT and DualSense HID readings 5 minutes. Windows property, HFP and PnP snapshots have no measurement timestamp. A change within the current connection qualifies for 5 minutes. Repeated snapshots retain their original time. Disconnecting, sleep, Bluetooth off and restarting the app invalidate freshness. The device menu can still show the last known value and diagnostics retain its timestamp. Only current readings can trigger low battery warnings.
 
 The 75-second limit allows the default one-minute refresh to finish. Scheduled and manual scans bypass the 45-second Nothing/CMF cache used for bursts of device events. With a five-minute interval the icon can go gray between scans.
 

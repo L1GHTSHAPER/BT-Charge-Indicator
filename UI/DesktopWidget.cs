@@ -177,7 +177,7 @@ internal sealed class DesktopWidget : Form
             string Part(string key, int? level, bool? charging) =>
                 $"{AppText.Get(key)} {Percent(level)}{(!row.LastKnown && charging == true ? "↑" : "")}";
             var d = row.Device;
-            _details = row.LastKnown ? AppText.Get("LastKnown") : d.Components is { } parts
+            _details = row.StatusKey is { } status ? AppText.Get(status) : d.Components is { } parts
                 ? string.Join("   ", Part("LeftShort", parts.LeftPercent, parts.LeftCharging),
                     Part("RightShort", parts.RightPercent, parts.RightCharging),
                     Part("CaseShort", parts.CasePercent, parts.CaseCharging))

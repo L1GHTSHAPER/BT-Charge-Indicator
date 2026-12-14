@@ -112,6 +112,39 @@ internal static class FlyoutTests
         }
         ((Button)list.Controls["offline"]!).PerformClick();
         Check(list.Controls.Count == 7, "Offline devices expanded");
+        var studioHistory = new BTChargeIndicator.Services.BatteryHistory();
+        var raw = new BluetoothBatteryDevice("studio", "UGREEN Studio Pro", 70, true, null, null)
+            { BatterySource = BatteryReadingSource.PlugAndPlay };
+        var studioNow = DateTimeOffset.UtcNow;
+        studioHistory.Observe(raw.Id, raw, studioNow.AddMinutes(-1));
+        var studio = studioHistory.Observe(raw.Id, raw, studioNow);
+        Check(studio.Attempt == ReadingAttempt.Cached && studio.MeasuredAt is null &&
+            !studioHistory.IsCurrent(raw.Id, studioNow) && studio.HasWindowsReading,
+            "Repeated Windows percentage is visible without inventing a measurement");
+        Check(!(studio with { LastKnownOnly = true }).HasWindowsReading &&
+            !(studio with { ReadFailed = true }).HasWindowsReading &&
+            !(studio with { IsConnected = false }).HasWindowsReading &&
+            !(studio with { IsConnected = null }).HasWindowsReading &&
+            !headset.HasWindowsReading, "Only available Windows values are highlighted");
+        var active = Row(studio) with { CanToggle = true, Gaming = false,
+            LastKnown = !studio.HasWindowsReading };
+        panel.UpdateState(state with { Devices = [active] });
+        Check(list.Controls[0].AccessibleName!.Contains("70%") &&
+            !list.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Windows level in panel");
+        if (Environment.GetEnvironmentVariable("BT_PANEL_PREVIEW") is { } studioPreview)
+        {
+            using var image = new Bitmap(panel.Width, panel.Height);
+            panel.DrawToBitmap(image, panel.ClientRectangle);
+            image.Save(Path.Combine(studioPreview, "studio.png"));
+        }
+        foreach (var level in new int?[] { null, 70 })
+        {
+            var failed = Row(studio with { ReadFailed = true, BatteryPercent = level }) with { LastKnown = level.HasValue };
+            panel.UpdateState(state with { Devices = [failed] });
+            Check(list.Controls[0].AccessibleName!.Contains(AppText.Get(level.HasValue ? "ReadFailedCached" : "ReadFailedSingle")),
+                "Reading errors are visible even without a previous value");
+        }
+        Check(Row(offline).StatusKey == "LastKnown", "Offline charge is labeled");
         panel.UpdateState(state with { Devices = [Row(buds) with { LastKnown = true }] });
         Check(list.Controls[0].AccessibleName!.Contains(AppText.Get("LastKnown")), "Cached panel reading is labeled");
         var charging = Row(buds with { Components = new(82, 76, 18, true, false, true) });

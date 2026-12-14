@@ -52,9 +52,10 @@ internal sealed class BatteryHistory
         var outcome = device.ReadFailed ? ReadingAttempt.Error :
             !device.BatteryPercent.HasValue ? ReadingAttempt.NoData :
             time is null || time < start || time == last?.MeasuredAt ? ReadingAttempt.Cached : ReadingAttempt.Success;
-        // Keep charge, components, source and timestamp together. A cached
-        // fallback or failed read must never replace a newer measured sample.
-        if (last?.MeasuredAt is { } measured && (device.ReadFailed || time is null || time < measured) ||
+        // A live Windows fallback for Studio Pro must not inherit the previous RFCOMM timestamp.
+        var windowsFallback = last?.BatterySource == BatteryReadingSource.UgreenRfcomm &&
+            device.HasWindowsReading && time is null;
+        if (!windowsFallback && last?.MeasuredAt is { } measured && (device.ReadFailed || time is null || time < measured) ||
             last?.BatteryPercent is not null && !device.BatteryPercent.HasValue)
         {
             device = device with { LastKnownOnly = true, BatteryPercent = last!.BatteryPercent,

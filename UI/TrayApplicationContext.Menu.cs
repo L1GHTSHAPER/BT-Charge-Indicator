@@ -167,9 +167,10 @@ internal sealed partial class TrayApplicationContext
         {
             false => AppText.Get("NotConnected"),
             null => AppText.Get("ConnectionUnknown"),
+            _ when ShowLevel(device) && device.HasWindowsReading => AppText.Get("Connected"),
             _ => ReadingStatus(device)
         };
-        var item = TrayCommand.Device(device, GetDisplayName(device), status, IsCurrent(device),
+        var item = TrayCommand.Device(device, GetDisplayName(device), status, ShowLevel(device),
             preferences.EffectiveThreshold(_settings.LowBatteryThreshold), _settings.IncludeCaseInTray);
 
         var openItem = new TrayCommand(AppText.Get("MenuDeviceSettings"), "\uE713");

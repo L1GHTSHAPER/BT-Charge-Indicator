@@ -15,6 +15,7 @@ internal sealed class UgreenLowLatencyProtocol(bool? requestedMode)
     private bool _waitingForWrite;
     private DateTimeOffset _nextActionAt;
 
+    public (int Percent, DateTimeOffset ReceivedAt)? Battery { get; private set; }
     public bool IsComplete { get; private set; }
     public GamingModeResult Result { get; private set; } = new(null, false);
 
@@ -28,6 +29,9 @@ internal sealed class UgreenLowLatencyProtocol(bool? requestedMode)
             return frame.Instruction == SetGameMode ? Query(now) : null;
         }
         if (frame.Instruction != GetDeviceInfo) return null;
+        // HP206 device info, offset 0. Zero and out-of-range bytes mean unavailable.
+        if (frame.Payload is [>= 1 and <= 100, ..] && frame.Payload.Length >= 8)
+            Battery = (frame.Payload[0], now);
         var enabled = DecodeMode(frame.Payload);
         if (!enabled.HasValue) return null;
         Result = new(enabled, !requestedMode.HasValue || enabled == requestedMode);

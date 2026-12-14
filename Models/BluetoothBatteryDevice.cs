@@ -13,6 +13,10 @@ internal sealed record BluetoothBatteryDevice(
     public bool LastKnownOnly { get; init; }
     public bool ReadFailed { get; init; }
 
+    public bool HasWindowsReading => IsConnected == true && BatteryPercent.HasValue && !LastKnownOnly && !ReadFailed &&
+        BatterySource is BatteryReadingSource.PlugAndPlay or BatteryReadingSource.WindowsDeviceProperty
+            or BatteryReadingSource.BluetoothHfp;
+
     public BatteryReadingSource BatterySource { get; init; }
 
     public BatteryComponents? Components { get; init; }
@@ -47,7 +51,8 @@ internal enum BatteryReadingSource
     GoogleFastPairAdvertisement,
     NothingRfcomm,
     DualSenseHid,
-    BluetoothGattStatus
+    BluetoothGattStatus,
+    UgreenRfcomm
 }
 
 internal enum ReadingAttempt { NoData, Success, Cached, Error }

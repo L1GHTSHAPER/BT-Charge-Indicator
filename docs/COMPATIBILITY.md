@@ -10,7 +10,7 @@ The table describes what the app can read. A protocol implementation or a screen
 | Other Nothing / CMF headphones | RFCOMM or Windows | Model dependent | Model dependent | Pending |
 | Apple AirPods | Continuity advertisements | Left, right, case when broadcast | No | Pending |
 | Sony DualSense / DualSense Edge | Bluetooth HID | Single level | No | Pending |
-| UGREEN Studio Pro (HP206) | Windows if available | Single level | Supported by protocol | Pending |
+| UGREEN Studio Pro (HP206) | RFCOMM device info, Windows fallback | Single level | Supported by protocol | Battery verified on Windows |
 | BLE accessories with SIG left/right descriptors | GATT Battery Service | Left and right | Device dependent | Pending |
 | BLE accessories reporting Battery Level Status | GATT 0x2BED fallback | Where labeled | Device dependent | Pending |
 | Multiple Google Fast Pair headsets | Advertisements with matching addresses | Where broadcast | Device dependent | Pending |

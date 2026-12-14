@@ -121,6 +121,13 @@ internal sealed class BluetoothBatteryService : IDisposable
                 devices = ApplyNothingBatteryReadings(devices, await Task.WhenAll(reads));
             }
 
+            if (devices.Any(d => d.IsConnected == true && UgreenLowLatencyService.IsSupported(d)))
+            {
+                devices = await Task.WhenAll(devices.Select(d =>
+                    d.IsConnected == true && UgreenLowLatencyService.IsSupported(d) && shouldRead?.Invoke(d) != false
+                        ? _ugreenLowLatencyService.ReadBatteryAsync(d) : Task.FromResult(d)));
+            }
+
             var needsFastPairFallback = devices.Any(device =>
                 IsLikelyTws(device) &&
                 device.IsConnected != false &&
@@ -399,7 +406,7 @@ internal sealed class BluetoothBatteryService : IDisposable
             if (!IsLikelyTws(d)) continue;
             // Even a disconnected or already-resolved pair can advertise.
             candidateCount++;
-            if (d.IsConnected == false || d.Components is not null) continue;
+            if (d.IsConnected == false || d.Components is not null || UgreenLowLatencyService.IsSupported(d)) continue;
             single = i;
             if (string.IsNullOrWhiteSpace(d.Address) || find(d.Address) is not { ShouldShow: true } exact) continue;
             updated ??= devices.ToArray();

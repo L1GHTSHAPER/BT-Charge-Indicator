@@ -14,7 +14,7 @@ This approach supports more devices than relying on a single Bluetooth API.
 
 The Fast Pair battery layout follows the official [Google Fast Pair Battery Notification specification](https://developers.google.com/nearby/fast-pair/specifications/extensions/batterynotification). The Nothing/CMF adapter is compatible with the reverse-engineered protocol documented by the open-source [Something X](https://github.com/SoaOaoS/something-x) project.
 
-The UGREEN Studio Pro adapter implements the [documented HP206 companion protocol](https://github.com/nglmercer/ugreen-studio-cli/blob/main/docs/protocol.md). Gaming controls are limited to Studio Pro; other UGREEN models use different command mappings and are not treated as compatible.
+The UGREEN Studio Pro adapter implements the [documented HP206 companion protocol](https://github.com/nglmercer/ugreen-studio-cli/blob/main/docs/protocol.md). A read-only device-info request returns the battery percentage in byte 0 (1–100). The app records the response time and retains the Windows reading if the direct request yields no usable level. Gaming controls are limited to Studio Pro; other UGREEN models use different command mappings and are not treated as compatible.
 
 ## BLE devices with two batteries
 

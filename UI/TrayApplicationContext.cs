@@ -431,7 +431,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
     }
 
     private TrayReading ReadingFor(BluetoothBatteryDevice? device) => TrayReading.For(device,
-        device is not null && IsCurrent(device), device is null ? null : GetDevicePreferences(device),
+        device is not null && ShowLevel(device), device is null ? null : GetDevicePreferences(device),
         _settings.LowBatteryThreshold);
 
     private void RemoveLastExtra()
@@ -485,13 +485,21 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
             AppText.Format("TooltipBatteryUnavailable", _devices.Count(d => GetDevicePreferences(d).IncludeInTrayIcon));
     }
 
-    private bool IsCurrent(BluetoothBatteryDevice device) =>
+    private bool InActiveSession(BluetoothBatteryDevice device) =>
         _availability == BluetoothAvailability.Available && _handledBoundary == Interlocked.Read(ref _sessionBoundary) &&
-        !_reconnections.ContainsKey(device.Id) && _history.IsCurrent(GetDeviceKey(device), DateTimeOffset.UtcNow);
+        !_reconnections.ContainsKey(device.Id);
+
+    private bool IsCurrent(BluetoothBatteryDevice device) =>
+        InActiveSession(device) && _history.IsCurrent(GetDeviceKey(device), DateTimeOffset.UtcNow);
+
+    // Windows can return the same percentage on every poll without a measurement time.
+    // Use it for display only. History and alerts still require IsCurrent.
+    private bool ShowLevel(BluetoothBatteryDevice d) =>
+        InActiveSession(d) && (d.HasWindowsReading || _history.IsCurrent(GetDeviceKey(d), DateTimeOffset.UtcNow));
 
     private string DeviceToolTip(BluetoothBatteryDevice d)
     {
-        return TrayToolTip.Format(d, GetDisplayName(d), IsCurrent(d), _settings.IncludeCaseInTray);
+        return TrayToolTip.Format(d, GetDisplayName(d), ShowLevel(d), _settings.IncludeCaseInTray);
     }
 
     private BluetoothBatteryDevice? ForTray(BluetoothBatteryDevice device) =>
@@ -656,7 +664,7 @@ internal sealed partial class TrayApplicationContext : ApplicationContext
                 BluetoothBatteryService.CanControlLowLatency(device), _gamingSessions.Find(key)?.Mode?.Enabled,
                 _gamingSessions.Find(key)?.Requested,
                 GetDevicePreferences(device).EffectiveThreshold(_settings.LowBatteryThreshold),
-                device.BatteryPercent.HasValue && !IsCurrent(device), EstimateFor(device));
+                device.BatteryPercent.HasValue && !ShowLevel(device), EstimateFor(device));
         }).ToArray();
         var empty = !_lastUpdated.HasValue ? AppText.Get("ReadingData") :
             _availability != BluetoothAvailability.Available || _devices.Count == 0 ? GetEmptyStateText() :

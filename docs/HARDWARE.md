@@ -12,6 +12,10 @@ Run the Release EXE on Windows with the indicated device paired. Record Windows 
 
 Availability of per-component reports depends on the device, firmware and transport. The controller exposes a single battery, while the buds may provide separate components. This checklist records expected behavior for a future hardware run.
 
+## UGREEN Studio Pro (HP206) verification for 2.0.1
+
+On Windows build 26300, the read-only device info query returned the same battery percentage as Windows PnP. A second scan confirmed the UgreenRfcomm source. The running app recorded the response time. Adapter model and headset firmware were unavailable. Automated tests cover Windows fallback and invalid replies.
+
 ## Additional checks for 1.11
 
 - Leave CMF buds connected through three one-minute refreshes. Watch for a gray icon between successful polls and verify the source in the tooltip.

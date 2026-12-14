@@ -7,7 +7,16 @@ using System.Diagnostics;
 namespace BTChargeIndicator.UI;
 
 internal sealed record PanelDevice(BluetoothBatteryDevice Device, string Name, bool CanToggle,
-    bool? Gaming, bool? Requested, int? Threshold = null, bool LastKnown = false, string? Estimate = null);
+    bool? Gaming, bool? Requested, int? Threshold = null, bool LastKnown = false, string? Estimate = null)
+{
+    internal string? StatusKey => Device.IsConnected switch
+    {
+        null => "ConnectionUnknown",
+        false => Device.BatteryPercent.HasValue ? "LastKnown" : null,
+        true when Device.ReadFailed => Device.BatteryPercent.HasValue ? "ReadFailedCached" : "ReadFailedSingle",
+        _ => LastKnown ? "LastKnown" : null
+    };
+}
 internal sealed record PanelState(IReadOnlyList<PanelDevice> Devices, string EmptyText,
     string Status, bool Refreshing, int Threshold, PanelTheme Theme);
 
@@ -142,15 +151,15 @@ internal sealed class BatteryFlyout : Form
             if (parts is not null && ShowCharging(device))
                 summary += $", {T("LeftBud")} {ChargingText(parts.LeftCharging)}, {T("RightBud")} {ChargingText(parts.RightCharging)}, {T("BatteryCase")} {ChargingText(parts.CaseCharging)}";
             if (device.Estimate is not null) summary += ", " + device.Estimate;
-            if (!offline && device.LastKnown) summary += ", " + T("LastKnown");
-            if (device.Device.IsConnected is null) summary += ", " + T("ConnectionUnknown");
+            if (device.StatusKey is { } status) summary += ", " + T(status);
+            if (offline && device.Device.BatteryPercent.HasValue) summary += " " + Percent(device.Device.BatteryPercent);
             var tile = AddTile(_list, device.Name + ", " + summary,
                 (g,w,h) => DrawDevice(g, w, h, device),
                 _inspect is null ? null : () => { Hide(); _inspect(device.Device); });
             tile.Name = "device:" + device.Device.Id;
             _tips.SetToolTip(tile, tile.AccessibleName);
             Row(tile, (offline ? 46 : parts is null ? 70 : ShowCharging(device) ? 195 : 174)
-                + (device.Estimate is null ? 0 : 23) + (device.Device.IsConnected is null || !offline && device.LastKnown ? 21 : 0));
+                + (device.Estimate is null ? 0 : 23) + (device.StatusKey is null ? 0 : 21));
             if (device.CanToggle)
             {
                 var game = AddTile(_list, AppText.Format("GamingModeInline", GameState(device)),
@@ -245,15 +254,11 @@ internal sealed class BatteryFlyout : Form
         var device = item.Device;
         bool offline = device.IsConnected == false;
         var parts = offline ? null : device.Components;
-        var top = device.IsConnected is null || !offline && item.LastKnown ? 21 : 0;
+        var top = item.StatusKey is null ? 0 : 21;
         var threshold = item.LastKnown ? -1 : item.Threshold ?? _state.Threshold;
         Fill(g, Sheet, 0, 0, w, h + (item.CanToggle ? 16 : 0), 16);
-        if (top > 0)
-        {
-            var status = device.IsConnected is null ? "ConnectionUnknown" :
-                device.ReadFailed ? "ReadFailedCached" : "LastKnown";
-            Label(g, T(status), 14, 4, w-28, 19, 12, Secondary);
-        }
+        if (item.StatusKey is { } status)
+            Label(g, T(status), 14, 4, w-28, 19, 12, device.ReadFailed && !offline ? _colors.Warm : Secondary);
         if (item.Estimate is { } estimate)
             Label(g, estimate, 15, h-27, w-30, 20, 12, Accent, true, center: true);
         int line = offline ? 46 : 52;
@@ -264,9 +269,11 @@ internal sealed class BatteryFlyout : Form
         if (parts is null)
         {
             var value = device.BatteryPercent;
-            int labelWidth = offline ? 0 : value.HasValue ? 67 : 98;
+            int labelWidth = value.HasValue ? 67 : offline ? 0 : 98;
             Label(g, item.Name, 55, top, xEnd-55-labelWidth, line, 15, offline ? Secondary : Ink, !offline);
-            if (!offline)
+            if (offline && value.HasValue)
+                Label(g, Percent(value), xEnd-labelWidth, top, labelWidth, line, 16, Secondary, true, true);
+            else if (!offline)
             {
                 Label(g, value.HasValue ? Percent(value) : T("NoData"), xEnd-labelWidth, top, labelWidth, line,
                     value.HasValue ? 18 : 12, item.LastKnown || !value.HasValue ? Secondary :

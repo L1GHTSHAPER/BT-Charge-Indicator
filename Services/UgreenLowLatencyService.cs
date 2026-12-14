@@ -18,20 +18,41 @@ internal sealed class UgreenLowLatencyService
         string? bluetoothAddress, bool? requestedMode, CancellationToken cancellationToken = default,
         Action<string>? trace = null)
     {
-        if (!TryParseAddress(bluetoothAddress, out var address)) return new(null, false);
+        var operation = new UgreenLowLatencyProtocol(requestedMode);
+        await ExchangeAsync(bluetoothAddress, operation, 8, cancellationToken, trace);
+        return operation.Result;
+    }
+
+    internal async Task<BluetoothBatteryDevice> ReadBatteryAsync(BluetoothBatteryDevice device)
+    {
+        if (device.IsConnected != true || !IsSupported(device)) return device;
+        var operation = new UgreenLowLatencyProtocol(null);
+        await ExchangeAsync(device.Address, operation, 4, CancellationToken.None, null);
+        return ApplyBattery(device, operation);
+    }
+
+    internal static BluetoothBatteryDevice ApplyBattery(BluetoothBatteryDevice device, UgreenLowLatencyProtocol operation) =>
+        operation.Battery is { } level
+            ? device with { BatteryPercent = level.Percent, MeasuredAt = level.ReceivedAt,
+                BatterySource = BatteryReadingSource.UgreenRfcomm, Components = null, ReadFailed = false }
+            : device.BatteryPercent.HasValue ? device : device with { ReadFailed = true };
+
+    private async Task ExchangeAsync(string? bluetoothAddress, UgreenLowLatencyProtocol operation,
+        int timeoutSeconds, CancellationToken cancellationToken, Action<string>? trace)
+    {
+        if (!TryParseAddress(bluetoothAddress, out var address)) return;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cancellation.CancelAfter(TimeSpan.FromSeconds(8));
+        cancellation.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         var token = cancellation.Token;
         var deviceLock = _deviceLocks.GetOrAdd(address, _ => new SemaphoreSlim(1, 1));
         var acquired = false;
-        var operation = new UgreenLowLatencyProtocol(requestedMode);
         try
         {
             await deviceLock.WaitAsync(token);
             acquired = true;
             using var device = await BluetoothDevice.FromBluetoothAddressAsync(address).AsTask(token);
             if (device is null || device.ConnectionStatus != BluetoothConnectionStatus.Connected ||
-                !device.Name.Trim().Equals("UGREEN Studio Pro", StringComparison.OrdinalIgnoreCase)) return new(null, false);
+                !device.Name.Trim().Equals("UGREEN Studio Pro", StringComparison.OrdinalIgnoreCase)) return;
 
             // HP206 exposes its companion protocol on RFCOMM channel 1 even
             // when Windows SDP does not enumerate an SPP service for it.
@@ -87,7 +108,6 @@ internal sealed class UgreenLowLatencyService
         {
             if (acquired) deviceLock.Release();
         }
-        return operation.Result;
     }
 
     private static bool TryParseAddress(string? value, out ulong address)

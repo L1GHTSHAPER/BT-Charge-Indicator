@@ -2,6 +2,12 @@
 
 All notable changes to BT Charge Indicator are documented here.
 
+## 2.0.1 - 2026-12-14
+
+- Read battery levels directly from UGREEN Studio Pro (HP206) over Bluetooth and record when the headphones respond. Windows remains the fallback when direct reading is unavailable.
+- Keep available Windows battery levels in color while devices are connected, even when the percentage stays the same. Diagnostics, history and alerts still distinguish confirmed measurements from undated values.
+- Show the last known percentage for disconnected devices in the expanded panel and flag failed reads even when no previous value exists.
+
 ## 2.0.0 - 2026-12-13
 
 - Right-click a tray icon for up to three connected devices, battery details, History and the widget switch. Separate icons put their own device first.
